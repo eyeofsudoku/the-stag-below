@@ -33,7 +33,7 @@ function makeHide(kind, x, y, z, face, sky, floorNear) {
     item = [0, .72, .05]; open = k => { const e = ease(k); lid.position.set(0, .45, -e * .4); lid.rotation.x = -e * .5; };
     const a = Math.abs(Math.cos(face)) > .5; boxes.push({ x0: x - (a ? .5 : .3), x1: x + (a ? .5 : .3), z0: z - (a ? .3 : .5), z1: z + (a ? .3 : .5), y0: y, y1: y + .56, hid: 1 });
   } else { // a hollow log, open at the end that faces you
-    part(B => { beam(B('bark'), [0, .2, -1.5], [0, .24, 0], .27, .33, 8, { sky, k: 1.25 }); beam(B('rock'), [0, .24, 0], [0, .24, .012], .25, .25, 8, dark); beam(B('bark'), [.1, .4, -.9], [.42, .75, -1.1], .09, .04, 5, { sky, k: 1.2 }); card(B('fern'), .2, .3, -.6, .8, .5, .4, { sky, tint: [1, 1, 1], n: [0, 1, 0] }); });
+    part(B => { beam(B('bark'), [0, .2, -1.5], [0, .24, 0], .27, .33, 8, { sky, k: 1.25 }); beam(B('rock'), [0, .24, 0], [0, .24, .012], .25, .25, 8, { ...dark, sky }); beam(B('bark'), [.1, .4, -.9], [.42, .75, -1.1], .09, .04, 5, { sky, k: 1.2 }); card(B('fern'), .2, .3, -.6, .8, .5, .4, { sky, tint: [1, 1, 1], n: [0, 1, 0] }); });
     item = [0, .3, .2]; open = () => {}; for (let i = 0; i < 4; i++) posts.push({ x: x - Math.sin(face) * i * .42, z: z - Math.cos(face) * i * .42, r: .26, y0: y - .2, y1: y + .48, hid: 1 });
   }
   const c = Math.cos(face), s = Math.sin(face); open(0); return { G, open, at: [x + item[0] * c + item[2] * s, y + item[1], z - item[0] * s + item[2] * c], front: kind === 'stone' ? [s, c] : null };
