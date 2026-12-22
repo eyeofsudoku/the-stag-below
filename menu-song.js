@@ -15,6 +15,7 @@ if (!onTheWay) {
   const wake = document.createElement('button'); wake.id = 'wake'; wake.textContent = 'Click, or press any key'; $('title').after(wake); menu.classList.add('wait');
   const AC = window.AudioContext || window.webkitAudioContext, file = fetch('menu-song.mp3').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
   let A = null, out = null, t0 = 0, over = false, now = null;
+  window.MENU_SONG = { time: () => A && t0 && !over ? Math.max(0, A.currentTime - t0) : -1 }; // where the song is, for menu-scene.js; -1 while there is none
   const want = () => over || document.hidden || $('tune').getAttribute('aria-pressed') === 'false' ? 0 : $('vol').value / 100;
   const level = s => { if (out) out.gain.setTargetAtTime(want(), A.currentTime, s); };
   const show = w => { if (w === now) return; now = w; if (w) { la.textContent = w[2]; en.textContent = w[3] || ''; } box.classList.toggle('on', !!w); };
