@@ -1,32 +1,8 @@
 // creatures.js: the companion, the goblins it burns, and the acid rain it shields you from. Nothing here can hurt you yet.
 function makeCreatures(C) {
-  const { P, scene, snd, LX, blocked, floorAt } = C, FIGHT = LV.fight, sky = .45, SKIN = [.19, .15, .34], EAR = [.62, .22, .36], EYE = [1, .72, .16], GOB = [.27, .42, .25], CLOTH = [.42, .14, .18], BONE = [.86, .80, .66];
-  // Builds a jointed body. Each part has its own pivot, so it can be turned.
-  const part = (parent, at, fn) => { const g = new THREE.Group(), q = {}; fn(m => q[m] || (q[m] = new Batch())); for (const m in q) { const me = new THREE.Mesh(q[m].geo(), MAT[m]); me.frustumCulled = false; g.add(me); } g.position.set(...at); parent.add(g); return g; };
-  const lump = (B, p, q, r0, r1, c, s = 7) => beam(B('skin'), p, q, r0, r1, s, { sky, tint: c }), dot = (B, p, r, c) => beam(B('glow'), [p[0], p[1], p[2] - r * .5], [p[0], p[1], p[2] + r * .5], r, r * .7, 6, { sky, tint: c });
-  const flap = (B, a, b, c, col) => tri(B('skin'), [a, b, c], [[0, 0], [1, 0], [0, 1]], { sky, tint: col, n: [0, .5, .8] });
-
-  // A smooth ball, squashed as you like: the soft shapes of the gremlin.
-  const ball = (B, c, r, col, m = 'skin') => { const N = 12, K = 8, at = (i, k) => { const a = i / N * 6.2832, e = (k / K - .5) * 3.1416, n = [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)]; return [[c[0] + n[0] * r[0], c[1] + n[1] * r[1], c[2] + n[2] * r[2]], unit([n[0] / r[0], n[1] / r[1], n[2] / r[2]])]; };
-    for (let k = 0; k < K; k++) for (let i = 0; i < N; i++) for (const T of [[[i, k], [i + 1, k], [i + 1, k + 1]], [[i, k], [i + 1, k + 1], [i, k + 1]]]) for (const [a, b] of T) { const [p, n] = at(a, b); B(m).v(p, n, [.5, .5], col, sky); } };
-  // The gremlin: a round dark head that is mostly eyes, two big ears, a very small body, two fangs. It faces +z and stands about 55 cm tall.
-  function gremlin() {
-    const G = new THREE.Group(), body = part(G, [0, .13, 0], B => { ball(B, [0, .06, 0], [.095, .11, .09], SKIN); });
-    const head = part(body, [0, .17, .01], B => { ball(B, [0, .1, 0], [.165, .135, .15], SKIN); for (const s of [-1, 1]) beam(B('skin'), [s * .032, .035, .143], [s * .032, .003, .148], .011, .002, 4, { sky, tint: BONE }); });
-    const eyes = part(head, [0, .11, 0], B => { for (const s of [-1, 1]) { ball(B, [s * .072, 0, .112], [.056, .062, .045], EYE, 'glow'); ball(B, [s * .068, 0, .149], [.011, .045, .012], [.03, .01, .04]); } });
-    const ears = [-1, 1].map(s => part(head, [s * .115, .15, -.01], B => { flap(B, [-s * .02, -.06, 0], [-s * .03, .07, 0], [s * .27, .15, -.04], SKIN); flap(B, [s * .012, -.03, .01], [s * .004, .05, .01], [s * .2, .12, -.022], EAR); }));
-    const arms = [-1, 1].map(s => part(body, [s * .085, .1, .02], B => lump(B, [0, 0, 0], [s * .035, -.1, .03], .024, .028, SKIN, 6)));
-    const legs = [-1, 1].map(s => part(G, [s * .052, .09, 0], B => { lump(B, [0, .02, 0], [0, -.06, 0], .036, .03, SKIN, 6); ball(B, [0, -.065, .025], [.036, .025, .055], SKIN); }));
-    const tail = part(body, [0, 0, -.07], B => { lump(B, [0, 0, 0], [0, .03, -.13], .022, .014, SKIN, 5); lump(B, [0, .03, -.13], [0, .15, -.19], .014, .009, SKIN, 5); ball(B, [0, .17, -.19], [.03, .04, .03], [1, .5, .12], 'glow'); });
-    scene.add(G); G.visible = false; return { G, body, head, eyes, ears, arms, legs, tail };
-  }
-  function goblin() {
-    const G = new THREE.Group(), body = part(G, [0, .5, 0], B => { lump(B, [0, -.1, 0], [0, .2, .03], .17, .24, GOB); lump(B, [0, .2, .03], [0, .42, .1], .24, .12, GOB); lump(B, [0, -.22, 0], [0, .0, 0], .22, .19, CLOTH); });
-    const head = part(body, [0, .46, .14], B => { lump(B, [0, -.08, 0], [0, .08, 0], .13, .17, GOB); lump(B, [0, .08, 0], [0, .17, -.02], .17, .07, GOB); lump(B, [0, 0, .12], [0, -.05, .3], .05, .015, GOB, 5); for (const s of [-1, 1]) { dot(B, [s * .075, .05, .15], .055, [1, .16, .06]); flap(B, [s * .13, -.02, 0], [s * .13, .09, 0], [s * .42, .13, -.06], GOB); lump(B, [s * .05, -.09, .13], [s * .05, -.03, .15], .014, .004, BONE, 4); } });
-    const arms = [-1, 1].map(s => part(body, [s * .22, .26, .06], B => { lump(B, [0, 0, 0], [s * .08, -.2, .12], .055, .045, GOB, 5); lump(B, [s * .08, -.2, .12], [s * .04, -.3, .28], .045, .06, GOB, 5); if (s > 0) { beam(B('bark'), [.05, -.5, .1], [.03, .3, .5], .025, .025, 4, { sky }); lump(B, [.03, .3, .5], [.02, .5, .6], .06, .005, BONE, 4); } }));
-    const legs = [-1, 1].map(s => part(G, [s * .12, .36, 0], B => { lump(B, [0, .04, 0], [s * .02, -.3, .02], .08, .05, GOB, 5); lump(B, [s * .02, -.33, -.04], [s * .02, -.33, .16], .05, .04, GOB, 5); }));
-    scene.add(G); G.visible = false; return { G, body, head, arms, legs, on: false };
-  }
+  const { P, scene, snd, LX, blocked, floorAt } = C, FIGHT = LV.fight;
+  // The bodies are in creatures2.js. Same joints as ever, so everything below moves them by the same names.
+  const gremlin = () => { const g = makePet(); scene.add(g.G); g.G.visible = false; return g; }, goblin = () => { const g = makeGoblin(); scene.add(g.G); g.G.visible = false; return Object.assign(g, { on: false }); };
   const pet = gremlin(), pal = gremlin(), pets = { met: !LV.cry, x: LV.cry ? LV.cry[0] - 2.4 : P.x - 1, z: LV.cry ? LV.cry[1] : P.z - 1.5, y: 0, vy: 0, yaw: 1.57, hop: 0, spd: 0, look: 0, busy: 0, mood: 0, say: 3 }; pets.y = LV.cry ? floorAt(pets.x, pets.z, -5) : groundH(pets.x, pets.z); pets.home = [pets.x, pets.y, pets.z];
   const gobs = [0, 1, 2, 3, 4].map(goblin), crumbs = []; let T = 0, cryT = 1, raidT = 45, stormT = 26, storm = 0, stormOn = 0, stage = { rain: 0, raid: 0 }, freed = false, dome = 0, meetT = 0;
 
