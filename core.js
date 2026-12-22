@@ -156,10 +156,16 @@ attribute vec3 tint; attribute float sky;
 uniform float uTime,uWarp,uFar,uSway,uFlow,uAddV; uniform vec2 uRes;
 uniform vec3 uAmb,uSun,uDir,uAmbIn; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}];
 varying vec3 vC; varying vec3 vT; varying float vFog; varying float vSky;
+#ifdef TRI
+varying vec3 vP;
+#endif
 void main(){
   vec4 p=vec4(position,1.); vec3 n=normal; vec3 t=tint;
   #ifdef USE_INSTANCING
     p=instanceMatrix*p; n=normalize(mat3(instanceMatrix)*n);
+  #endif
+  #ifdef TRI
+    vP=p.xyz;
   #endif
   #ifdef USE_INSTANCING_COLOR
     t*=instanceColor;
@@ -179,8 +185,17 @@ void main(){
 const FS = `
 uniform sampler2D map; uniform vec3 uFogOut,uFogIn,uGrade; uniform float uCut,uAlpha,uGlow,uAdd,uGradeK,uRaw;
 varying vec3 vC; varying vec3 vT; varying float vFog; varying float vSky;
+#ifdef TRI
+varying vec3 vP;
+#endif
 void main(){
-  vec4 t=texture2D(map,vT.xy/vT.z); if(t.a<uCut) discard;
+  #ifdef TRI // rough stone: laid on from the side each face looks to, so that no slope can stretch it
+    vec3 a=pow(abs(normalize(cross(dFdx(vP),dFdy(vP))))+.001,vec3(6.)); a/=a.x+a.y+a.z; vec3 q=vP/2.3;
+    vec4 t=texture2D(map,q.zy*vec2(-1.,1.)+vec2(.37,.31))*a.x+texture2D(map,vec2(q.x,-q.z)+.2)*a.y+texture2D(map,q.xy)*a.z;
+  #else
+    vec4 t=texture2D(map,vT.xy/vT.z);
+  #endif
+  if(t.a<uCut) discard;
   t.rgb=mix(t.rgb,dot(t.rgb,vec3(.34,.42,.24))*uGrade,uGradeK*(1.-uRaw));
   vec3 c=t.rgb*vC*mix(1.75,1.,uGlow);
   if(uAdd>.5){ gl_FragColor=vec4(t.rgb*vC*(1.-vFog)*1.5,1.); return; }
@@ -188,13 +203,13 @@ void main(){
 }`;
 function mat(map, o = {}) {
   return new THREE.ShaderMaterial({
-    vertexShader: VS, fragmentShader: FS, side: o.double ? THREE.DoubleSide : THREE.FrontSide,
+    vertexShader: VS, fragmentShader: FS, defines: o.tri ? { TRI: 1 } : {}, side: o.double ? THREE.DoubleSide : THREE.FrontSide,
     transparent: !!o.alpha, depthWrite: !o.alpha, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending,
     uniforms: { ...U, map: { value: map }, uCut: { value: o.cut || 0 }, uAlpha: { value: o.alpha || 1 }, uGlow: { value: o.glow || 0 }, uAdd: { value: o.add || 0 }, uSway: { value: o.sway || 0 }, uFlow: { value: o.flow || 0 }, uRaw: { value: o.raw || o.glow || o.add ? 1 : 0 }, uAddV: { value: o.add || o.glow || 0 } }
   });
 }
 const MAT = {
-  litter: mat(TEX.litter), path: mat(TEX.path), rock: mat(TEX.rock), brick: mat(TEX.brick), flag: mat(TEX.flag), carved: mat(TEX.carved), bark: mat(TEX.bark),
+  litter: mat(TEX.litter), path: mat(TEX.path), rock: mat(TEX.rock, { tri: 1 }), brick: mat(TEX.brick), flag: mat(TEX.flag), carved: mat(TEX.carved), bark: mat(TEX.bark),
   pine: mat(TEX.pine, { cut: .5, double: 1, sway: .09 }), leaves: mat(TEX.leaves, { cut: .5, double: 1, sway: .12 }), fern: mat(TEX.fern, { cut: .5, double: 1, sway: .07 }),
   ivy: mat(TEX.ivy, { cut: .5, double: 1 }), water: mat(TEX.water, { alpha: .8, flow: .035 }), glow: mat(TEX.white, { glow: 1 }),
   brickD: mat(TEX.brick, { double: 1 }), moss: mat(TEX.moss), broad: mat(TEX.broad, { cut: .5, double: 1, sway: .06 }), cloth: mat(TEX.litter, { double: 1 }),
@@ -225,11 +240,11 @@ function quad(b, a, c, d, e, UV, o) { tri(b, [a, c, d], [UV[0], UV[1], UV[2]], o
 function box(x0, y0, z0, x1, y1, z1, m = 'brick', o = {}) {
   const T = 2, topM = o.top || (m === 'brick' && mossy(z0) && o.sky === undefined ? 'moss' : m);
   const face = (org, du, dv, lu, lv, uo, vo, b = B(m)) => {
-    const nu = Math.max(1, Math.round(lu / T)), nv = Math.max(1, Math.round(lv / T));
+    const nu = Math.max(1, Math.round(lu / T)), nv = Math.max(1, Math.round(lv / T)), shape = lu / (o.fit || 1) / lv, fit = !o.fit || m !== 'carved' ? o.fit : shape < .48 ? 0 : shape > 2.1 ? Math.max(1, Math.round(lu / lv)) : o.fit; if (o.fit && !fit) b = B('brick'); // a carving is repeated rather than pulled wide, and not squeezed onto a narrow side: plain blocks there
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
       const a = i / nu * lu, c = (i + 1) / nu * lu, e = j / nv * lv, f = (j + 1) / nv * lv;
       const P = (u, v) => [org[0] + du[0] * u + dv[0] * v, org[1] + du[1] * u + dv[1] * v, org[2] + du[2] * u + dv[2] * v];
-      const V = (u, v) => o.fit ? [u / lu * o.fit, v / lv] : [(uo + u) / T, (vo + v) / T];
+      const V = (u, v) => fit ? [u / lu * fit, v / lv] : [(uo + u) / T, (vo + v) / T];
       quad(b, P(a, e), P(c, e), P(c, f), P(a, f), [V(a, e), V(c, e), V(c, f), V(a, f)], o);
     }
   };
@@ -249,9 +264,9 @@ function roundFloor(b, rim, c, r, o = {}) {
 function beam(b, p, q, r0, r1, sides = 6, o = {}) {
   const d = unit(sub(q, p)), up = Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0], s = unit(cross(up, d)), t = cross(d, s), L = Math.hypot(...sub(q, p)), seg = Math.max(1, Math.round(L / 2.2));
   const at = (i, k) => { const a = i / sides * Math.PI * 2, f = k / seg, r = lerp(r0, r1, f), c = Math.cos(a) * r, e = Math.sin(a) * r; return [p[0] + d[0] * L * f + s[0] * c + t[0] * e, p[1] + d[1] * L * f + s[1] * c + t[1] * e, p[2] + d[2] * L * f + s[2] * c + t[2] * e]; };
-  const rep = Math.max(1, Math.round(r0 * 3));
-  for (let k = 0; k < seg; k++) for (let i = 0; i < sides; i++) { const u0 = i / sides * rep, u1 = (i + 1) / sides * rep, v0 = k * L / seg / 2, v1 = (k + 1) * L / seg / 2; quad(b, at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], o); }
-  for (const [k, e, f] of [[seg, q, 1], [0, p, 0]]) if (f && d[1] > .99 && r1 >= 1.2) roundFloor(b, Array.from({ length: sides }, (_, i) => at(i, k)), e, r1, o); else for (let i = 0; i < sides; i++) { const a = at(i, k), c = at(i + 1, k), U3 = [[.5, .5], [.5 + r0 * .4, .5], [.5, .5 + r0 * .4]]; tri(b, f ? [e, a, c] : [e, c, a], U3, o); }
+  const rep = Math.max(1, Math.round(r0 * 3)), near = rep / (Math.PI * (r0 + r1)), vs = near > .8 ? Math.min(near, 2.4) : .5; // thin things: as many repeats along as around
+  for (let k = 0; k < seg; k++) for (let i = 0; i < sides; i++) { const u0 = i / sides * rep, u1 = (i + 1) / sides * rep, v0 = k * L / seg * vs, v1 = (k + 1) * L / seg * vs; quad(b, at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], o); }
+  for (const [k, e, f] of [[seg, q, 1], [0, p, 0]]) if (f && d[1] > .99 && r1 >= 1.2) roundFloor(b, Array.from({ length: sides }, (_, i) => at(i, k)), e, r1, o); else for (let i = 0; i < sides; i++) { const a = at(i, k), c = at(i + 1, k), R = (f ? r1 : r0) / 2, U = i => [.5 + Math.cos(i / sides * 6.28319) * R, .5 + Math.sin(i / sides * 6.28319) * R], U3 = f ? [[.5, .5], U(i), U(i + 1)] : [[.5, .5], U(i + 1), U(i)]; tri(b, f ? [e, a, c] : [e, c, a], U3, o); }
 }
 function column(x, z, y0, y1, r = .55, whole = true, o = {}) {
   box(x - r * 1.35, y0, z - r * 1.35, x + r * 1.35, y0 + .4, z + r * 1.35, 'brick', { ...o, ghost: 1 });
@@ -288,11 +303,11 @@ const ORANGE = [1.25, .62, .2];
 function archWall(ax, c, f, hw, ys, top, dep, o = {}) {
   const b = B('brickD'), n = 8, H = u => o.round ? ys + Math.sqrt(Math.max(0, hw * hw - u * u)) : ys + Math.sqrt(Math.max(0, 4 * hw * hw - (Math.abs(u) + hw) ** 2));
   const P = (u, y, w) => ax === 'x' ? [c + u, y, f + w] : [f + w, y, c + u], N = (a, y, s) => ax === 'x' ? [a, y, s] : [s, y, a], T = u => top === null ? H(u) + (o.th || .8) : top;
-  for (let i = 0; i < n; i++) {
-    const u0 = -hw + i / n * 2 * hw, u1 = -hw + (i + 1) / n * 2 * hw, a = H(u0), d = H(u1), A = T(u0), D = T(u1), m = (u0 + u1) / 2 / hw;
+  let run = 0; for (let i = 0; i < n; i++) {
+    const u0 = -hw + i / n * 2 * hw, u1 = -hw + (i + 1) / n * 2 * hw, a = H(u0), d = H(u1), A = T(u0), D = T(u1), m = (u0 + u1) / 2 / hw, e = Math.hypot(u1 - u0, d - a) / 2, g = Math.hypot(u1 - u0, D - A) / 2, w0 = run; run += e;
     for (const [w, s] of [[0, -1], [dep, 1]]) quad(b, P(u0, a, w), P(u1, d, w), P(u1, D, w), P(u0, A, w), [[u0 / 2, a / 2], [u1 / 2, d / 2], [u1 / 2, D / 2], [u0 / 2, A / 2]], { ...o, n: N(0, 0, s) });
-    quad(b, P(u0, a, 0), P(u1, d, 0), P(u1, d, dep), P(u0, a, dep), [[0, i / 4], [0, (i + 1) / 4], [dep / 2, (i + 1) / 4], [dep / 2, i / 4]], { ...o, n: unit(N(-m, -.7, 0)), k: .7 });
-    quad(B('moss'), ...(ax === 'x' ? [P(u0, A, dep), P(u1, D, dep), P(u1, D, 0), P(u0, A, 0)] : [P(u0, A, 0), P(u1, D, 0), P(u1, D, dep), P(u0, A, dep)]).map(p => p), [[0, 0], [.5, 0], [.5, .5], [0, .5]], { ...o, n: [0, 1, 0] });
+    quad(b, P(u0, a, 0), P(u1, d, 0), P(u1, d, dep), P(u0, a, dep), [[0, w0], [0, run], [dep / 2, run], [dep / 2, w0]], { ...o, n: unit(N(-m, -.7, 0)), k: .7 });
+    quad(B('moss'), ...(ax === 'x' ? [P(u0, A, dep), P(u1, D, dep), P(u1, D, 0), P(u0, A, 0)] : [P(u0, A, 0), P(u1, D, 0), P(u1, D, dep), P(u0, A, dep)]).map(p => p), [[0, 0], [g, 0], [g, dep / 2], [0, dep / 2]], { ...o, n: [0, 1, 0] });
     const p = P(u0, Math.min(a, d), 0), q = P(u1, Math.max(A, D), dep); boxes.push({ x0: p[0], y0: p[1], z0: p[2], x1: q[0], y1: q[1], z1: q[2] });
   }
 }

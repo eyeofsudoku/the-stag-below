@@ -91,6 +91,7 @@ pond(-66, 12, 62, 30, -.85, 1);
   for (let i = 0; i < 16; i++) { const a = range(-.9, .9), r = range(5, 9), s = range(.25, .7), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (Math.abs(pz - z) < 1.4) continue; const g = groundH(px, pz); box(px - s, g - .2, pz - s, px + s, g + s, pz + s * .8); }
 }
 /* ---------- the arch and the temple court ---------- */
+const DOOR = { x: -8.7, w: 1.15, y: 3, h: 3.2 };
 {
   for (const s of [-1, 1]) { box(s * 2.7 - .7, .5, -11.2, s * 2.7 + .7, 6.4, -9.8); box(s * 2.7 - .95, 5.9, -11.45, s * 2.7 + .95, 6.4, -9.55, 'brick', { ghost: 1 }); }
   box(-4, 6.4, -11.2, 4, 7.4, -9.8, 'carved', { fit: 4, k: 1.15 }); box(-2.6, 7.4, -11, .9, 8.1, -10);
@@ -103,12 +104,17 @@ pond(-66, 12, 62, 30, -.85, 1);
   for (let i = 0; i < 26; i++) { const x = range(5, 18) * (rnd() < .5 ? -1 : 1), z = range(-33, -13), s = range(.18, .55); box(x - s, 1.7, z - s * .8, x + s, 2 + s * .9, z + s * .8); }
   // terrace and front
   box(-14, 1, -38, 14, 2.33, -31.6, 'flag'); box(-13.4, 1, -38, 13.4, 2.66, -32.2, 'flag'); box(-12.8, 1, -38, 12.8, 3, -32.8, 'flag');
-  const F = [[-26, -20, 9.6], [-20, -14, 11.4], [-14, -6, 12.2], [-6, -2, 12.8], [2, 6, 12.8], [6, 12, 11.8], [12, 18, 10.6], [18, 26, 10]];
+  const F = [[-26, -20, 9.6], [-20, -14, 11.4], [-14, DOOR.x - DOOR.w, 12.2], [DOOR.x + DOOR.w, -6, 12.2], [-6, -2, 12.8], [2, 6, 12.8], [6, 12, 11.8], [12, 18, 10.6], [18, 26, 10]];
   for (const [a, b, h] of F) box(a, 0, -40, b, h, -38);
+  { // the side door (escape.js) and the dark room behind it. Nothing to find in there: nobody but its people ever gets in.
+    const { x, w, y, h } = DOOR, I = { ghost: 1, sky: 0 }; box(x - w, y + h, -40, x + w, 12.2, -38); box(x - w, 0, -40, x + w, y, -38, 'flag'); boxes.push({ x0: x - w, x1: x + w, y0: y - 1, y1: y + h, z0: -39.6, z1: -38.12 });
+    for (const s of [-1, 1]) box(x + s * (w + .2) - .2, y, -38, x + s * (w + .2) + .2, y + h + .1, -37.72, 'carved', { fit: 1, k: 1.15 }); box(x - w - .55, y + h + .1, -38, x + w + .55, y + h + .85, -37.62, 'carved', { fit: 2, k: 1.25 });
+    box(x - 2.6, y - .3, -45.5, x + 2.6, y, -40, 'flag', I); box(x - 2.9, y, -45.8, x - 2.6, y + 4, -40, 'brick', I); box(x + 2.6, y, -45.8, x + 2.9, y + 4, -40, 'brick', I); box(x - 2.6, y, -45.8, x + 2.6, y + 4, -45.5, 'carved', { ...I, fit: 2 }); box(x - 2.6, y + 3.8, -45.5, x + 2.6, y + 4, -40, 'brick', I);
+  }
   box(-2, 7.4, -40, 2, 13.4, -38); box(-2, 1, -40, 2, 3, -38, 'flag');
-  for (const s of [-1, 1]) { box(s * 2.5 - .5, 3, -38, s * 2.5 + .5, 7.6, -37.4, 'brick', { k: 1.2 }); box(s * 7 - 1.6, 3.6, -38, s * 7 + 1.6, 6.8, -37.75, 'carved', { fit: 1, k: 1.2 }); }
+  for (const s of [-1, 1]) { box(s * 2.5 - .5, 3, -38, s * 2.5 + .5, 7.6, -37.4, 'brick', { k: 1.2 }); if (s > 0) box(s * 7 - 1.6, 3.6, -38, s * 7 + 1.6, 6.8, -37.75, 'carved', { fit: 1, k: 1.2 }); }
   box(-3.4, 7.6, -38, 3.4, 8.8, -37.2, 'carved', { fit: 5, k: 1.2 });
-  for (const [x, h] of [[-11, 6.2], [-6.6, 6.2], [-3, 6.2], [3, 6.2], [6.6, 3.4], [11, 6.2]]) column(x, -34, 3, 3 + h, .62, h > 4);
+  for (const [x, h] of [[-11.2, 6.2], [-6.2, 6.2], [-3, 6.2], [3, 6.2], [6.6, 3.4], [11, 6.2]]) column(x, -34, 3, 3 + h, .62, h > 4);
   box(-12, 9.2, -34.8, 4, 10.2, -33.2, 'brick', { k: 1.1 }); box(-12, 10.2, -38, -4, 10.6, -33, 'flag'); box(10.2, 9.2, -38, 12, 10, -33.2, 'brick');
   beam(B('brick'), [5.2, 3.5, -33.2], [7.6, 2.6, -29.8], .55, .5, 8); posts.push({ x: 5.8, z: -32.6, r: .7, y0: 2, y1: 4 }, { x: 7, z: -30.7, r: .7, y0: 2, y1: 3.2 });
   const iv = B('ivy');
