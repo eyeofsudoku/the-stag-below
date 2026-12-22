@@ -71,6 +71,7 @@ let mode = 'menu', mood = LV.mood, lamp = false, play = false, started = false, 
 const keys = {}, stick = { x: 0, y: 0, id: null };
 const cur = JSON.parse(JSON.stringify(MOODS[LV.mood]));
 function setMood(i, user) { mood = i; if (user) lamp = LV.lamp || !!MOODS[i].lamp; document.querySelectorAll('#moods button').forEach((b, j) => b.setAttribute('aria-pressed', j === i)); }
+const NEED = Math.ceil(SECRETS.length * .75); // the portal opens with every location and this many secret items; the rest is there for those who stay
 const SEC = Object.fromEntries(SECRETS.map(q => [q[0], q])), items = new Set(), inv = { match: 0, feather: 0, mushroom: 0, leaf: 0, sand: 0, dust: 0 }, burnt = new Set(), fx = Object.fromEntries(MAGIC.map(m => [m.id, 0]));
 // What stays with you from level to level: magics you have lit, and what you gave for them. gifts[level] = { item, icon, magic }.
 const lore = { known: MAGIC.filter(m => m.base).map(m => m.id), gifts: {} };
@@ -261,6 +262,21 @@ const snd = (() => {
   S.dies = () => { if (!A) return; const b = newBus(.6, 1.2), t = A.currentTime + .1, L = DIES.map(([s, d, v]) => [s, d * .78, v]); choir(b, t, L, 6, .5); choir(b, t, L.map(([s, d, v]) => [s - 12, d, v]), 5, .55); choir(b, t, L.map(([s, d, v]) => [s + 7, d, v]), 3, .16); bell(t, 73.4, .16); bell(t + 3.4, 73.4, .13); };
   S.hurtLow = () => { if (!A) return; const t = A.currentTime; hit(t, .9, .5, 90, .7, .7); tone(52, t, 1.6, .4, 'sine', .55, .6); };
   let fireG = null; S.fire = k => { if (!A) return; if (!fireG) [, fireG] = loop('bandpass', 420, .5); const t = A.currentTime; fireG.gain.setTargetAtTime(k * .2, t, .3); if (k > .2 && Math.random() < .1 * k) hit(t, .05, .12 * k, 1600 + Math.random() * 1800, 2, .3); };
+  // --- the knocking, the small tune, the whisper ---
+  // n knocks. how: wood, glass, or under (from below the ground).
+  S.knock = (n, how, g) => { if (!A || g < .02) return; for (let i = 0; i < n; i++) { const t = A.currentTime + .03 + i * .42; if (how === 'wood') { hit(t, .1, 1 * g, 420, 2, .3); hit(t, .05, .5 * g, 1400, 2, .2); tone(185, t, .13, .3 * g, 'sine', .7, .3); } else if (how === 'glass') { hit(t, .1, .3 * g, 900, 3, .5); tone(196, t, .3, .16 * g, 'sine', .85, .6); tone(1244, t, .35, .02 * g, 'sine', .99, .8); } else { hit(t, .2, .55 * g, 210, 1.6, 1); hit(t, .22, .3 * g, 105, 1.4, 1); tone(150, t, .26, .2 * g, 'triangle', .6, 1); tone(76, t, .34, .28 * g, 'sine', .62, .9); } } };
+  // The tune. On the box the seventh note is missing. Whoever hums it does not leave it out.
+  const SMALL = [0, 3, 7, 3, 8, 7, 5, 3, 2, 0], LONG = [1, 1, 2, 1, 1, 2, 1, 1, 2, 3];
+  S.box = g => { if (!A || g < .02) return; let t = A.currentTime + .1; const b = A.createGain(), w = A.createGain(); w.gain.value = .7; b.connect(dry); b.connect(w).connect(wet); SMALL.forEach((s, i) => { if (i !== 6) pluck(b, 1174.7 * 2 ** (s / 12) * (1 + (i % 3 - 1) * .003), t, 1.5, .034 * g); t += LONG[i] * .33; }); };
+  S.hum = g => { if (!A) return; let t = A.currentTime + .1; SMALL.forEach((s, i) => { const f = 293.7 * 2 ** (s / 12), d = LONG[i] * .36, o = A.createOscillator(), v = A.createOscillator(), vg = A.createGain(), q = A.createBiquadFilter(), e = A.createGain(), w = A.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * .96, t); o.frequency.linearRampToValueAtTime(f, t + .08); v.frequency.value = 6; vg.gain.value = f * .012; v.connect(vg).connect(o.frequency); q.type = 'lowpass'; q.frequency.value = 620; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.05 * g, t + .07); e.gain.linearRampToValueAtTime(0, t + d * .95); w.gain.value = .4; o.connect(q).connect(e); e.connect(dry); e.connect(w).connect(wet); for (const x of [o, v]) { x.start(t); x.stop(t + d); } t += d; }); };
+  S.keep = () => { if (!A) return; const b = newBus(.5, 1.1), t = A.currentTime + .1; S.box(1.3); choir(b, t + .4, [[-12, 2.4, 'u'], [-9, 2.4, 'u'], [-12, 2.6, 'u']], 4, .3); };
+  S.paper = () => { if (!A) return; const t = A.currentTime; for (let i = 0; i < 5; i++) hit(t + i * .05 + Math.random() * .03, .14, .11, 3200 + Math.random() * 2600, .8, .15); };
+  // A whispered line: breath pushed through the shapes a mouth makes. p: sounds separated by spaces, a dot is a short rest.
+  const MOUTH = { ee: [300, 2250, 2950], y: [290, 2200, 2900, .5], ay: [480, 1950, 2550, 1.2], oo: [330, 950, 2250, 1.1], w: [310, 750, 2200, .5], oh: [470, 900, 2350, 1.3], ow: [720, 1150, 2400, 1.4], uh: [630, 1200, 2450], or: [480, 820, 2100, 1.2], m: [260, 1000, 2100, .8, .3], n: [270, 1500, 2400, .7, .3], l: [370, 1200, 2700, .6, .6] }, HISS = { f: [4800, .1, .1], s: [6400, .16, .22], k: [2300, .06, .4], d: [3300, .05, .3], t: [4200, .05, .35] };
+  S.whisper = p => { if (!A) return; const T = p.split(' '), sum = A.createGain(), pan = A.createStereoPanner ? A.createStereoPanner() : A.createGain(), w = A.createGain(); sum.gain.value = 1; w.gain.value = .8; if (pan.pan) { pan.pan.setValueAtTime(-.6, A.currentTime); pan.pan.linearRampToValueAtTime(.5, A.currentTime + 3); } sum.connect(pan); pan.connect(dry); pan.connect(w).connect(wet);
+    const src = A.createBufferSource(), env = A.createGain(), F = [0, 1, 2].map(i => { const b = A.createBiquadFilter(), g = A.createGain(); b.type = 'bandpass'; b.Q.value = [5, 9, 11][i]; g.gain.value = [.9, 1.1, .5][i]; src.connect(b).connect(g).connect(env); return b; }); src.buffer = nb; src.loop = true; env.connect(sum); env.gain.value = 0; let t = A.currentTime + .15; const t0 = t;
+    for (const k of T) { if (k === '.') { env.gain.setTargetAtTime(0, t, .03); t += .1; } else if (HISS[k]) { const [f, d, g] = HISS[k]; env.gain.setTargetAtTime(0, t, .012); const s = A.createBufferSource(), b = A.createBiquadFilter(), e = A.createGain(); s.buffer = nb; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 1.4; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + .02); e.gain.linearRampToValueAtTime(0, t + d + .03); s.connect(b).connect(e).connect(sum); s.start(t, Math.random(), d + .1); t += d + .02; } else { const [a, c, e, l = 1, g = 1] = MOUTH[k], d = .19 * l; [a, c, e].forEach((f, i) => F[i].frequency.setTargetAtTime(f, t, .028)); env.gain.setTargetAtTime(1.5 * g, t, .03); t += d; } }
+    env.gain.setTargetAtTime(0, t, .12); src.start(t0 - .05); src.stop(t + 1); };
   // --- the energy ---
   S.bolt = () => { if (!A) return; const t = A.currentTime; tone(980, t, .22, .075, 'triangle', .3, .4); tone(1470, t, .12, .035, 'sine', .5, .5); hit(t, .1, .08, 3200, 1, .3); };
   S.zap = () => { if (!A) return; const t = A.currentTime; hit(t, .22, .2, 900, .7, .5); tone(260, t, .25, .1, 'sawtooth', .4, .4); tone(1900, t, .15, .03, 'sine', .4, .7); };
@@ -335,12 +351,13 @@ const floorNear = (x, z, y) => floorAt(x, z, y - STEP);
     if (h.secret) { const s = put(iconM[SEC[what][2]], a, b, c); s.scale.set(.44, .44, 1); h.item = { kind: 'secret', i: what, hide: h, x: a, y: b, z: c, s, wait: 0, h: put(sightM, a, b, c, 9) }; picks.push(h.item); }
   });
 }
+let TA = null; // tale.js
 let aim = null, owlK = 0;
 function take() {
   if (!play) return;
   if (STAR4 && STAR4.cine()) { STAR4.skip(); return; } if (aim) { const o = aim; aim = null; take.t = T; if (o.kind === 'use') { o.u.act(); return; }
     if (o.kind === 'hide') { o.opened = true; snd.open(o.type); if (!o.secret) { inv.match = Math.min(99, inv.match + 3); o.wait = RESPAWN; setTimeout(() => { snd.take(); toast('+3 matches', 'match'); recipeTip(); }, 380); } save(); return; }
-    if (o.kind === 'secret') { items.add(o.i); snd.secret(); toast(SEC[o.i][1], SEC[o.i][2]); const left = SECRETS.length - items.size; if (left === 0 && found.size < PLACES.length) toast('That was the last secret item. Some locations are still hidden.'); }
+    if (o.kind === 'secret') { items.add(o.i); snd.secret(); toast(SEC[o.i][1], SEC[o.i][2]); if (items.size === NEED && found.size < PLACES.length) toast('That is enough for the portal. Some locations are still hidden.'); else if (items.size === SECRETS.length) toast('That was the last secret item.'); }
     else { inv[o.kind]++; o.wait = RESPAWN; snd.take(); toast('+1 ' + STUFF[o.kind].one, o.kind); recipeTip(); } save(); return; }
   if (P.air || T - (take.t || -9) < .4) return; take.t = T; const k = GROUND[surf()]; if (inv[k] >= 99) return; inv[k]++; snd.clip(k === 'leaf' ? 'leaf' : 'mud', .12, .05 + inside * .4, 1.05); toast('+1 ' + STUFF[k].one, k); recipeTip();
 }
@@ -395,29 +412,31 @@ function barBuild() {
   const M = $('bar-m'), I = $('bar-i'); M.replaceChildren(); I.replaceChildren(); bar.m = {};
   mine().forEach(m => { const d = el('button', 'mg'), v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'), t = el('b'); v.setAttribute('viewBox', '-5 -5 10 10'); p.setAttribute('d', GLYPH[m.id]); v.append(p); d.tabIndex = -1; d.setAttribute('aria-label', m.name); d.append(v, el('kbd', '', m.key), t); d.addEventListener('pointerdown', e => { e.preventDefault(); if (play && !(fx[m.id] > 0)) cast(MAGIC.indexOf(m)); }); M.append(d); bar.m[m.id] = [d, t]; });
   I.append(el('kbd', '', 'I')); for (const k in STUFF) { const s = el('span', 'it'), n = el('span'); s.append(pic(k, 'x'), n); s.title = STUFF[k].many; I.append(s); bar.i[k] = [s, n]; }
+  $('bar-k').replaceChildren(...TA.bar(el, pic));
 }
 function barStep() {
-  const key = lore.known.join(); if (bar.was !== key) { bar.was = key; barBuild(); }
+  const key = lore.known.join() + '/' + [...TA.kept].join() + TA.max(); if (bar.was !== key) { bar.was = key; barBuild(); }
   for (const id in bar.m) { const [d, t] = bar.m[id], on = fx[id] > 0, c = 'mg' + (on ? ' on' : can(MAGIC.find(m => m.id === id)) ? ' can' : ''), x = on ? `${Math.floor(fx[id] / 60)}:${String(Math.floor(fx[id] % 60)).padStart(2, '0')}` : ''; if (d.className !== c) d.className = c; if (t.textContent !== x) t.textContent = x; }
   for (const k in bar.i) { const [s, n] = bar.i[k], v = String(inv[k]); if (n.textContent !== v) { n.textContent = v; s.classList.toggle('none', !inv[k]); } }
 }
 let tab = 'inv'; const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, pic = (k, c) => { const i = new Image(); i.src = ICON_URL[k]; i.alt = ''; i.className = c || 'ic'; return i; };
 function drawBag() {
-  $('tab-inv').setAttribute('aria-selected', tab === 'inv'); $('tab-sec').setAttribute('aria-selected', tab === 'sec'); const b = $('bagbody'); b.textContent = '';
+  $('tab-inv').setAttribute('aria-selected', tab === 'inv'); $('tab-sec').setAttribute('aria-selected', tab === 'sec'); $('tab-jou').setAttribute('aria-selected', tab === 'jou'); const b = $('bagbody'); b.textContent = '';
   if (tab === 'inv') {
     const g = el('div', 'stuff'); for (const k in STUFF) { const d = el('div', inv[k] ? '' : 'none'); d.append(pic(k), el('b', '', inv[k]), el('span', '', STUFF[k].many)); g.append(d); } b.append(g, el('h2', '', 'Magic'));
     const l = el('div', 'magic'); mine().forEach(m => { const i = MAGIC.indexOf(m), d = el('div'), r = el('div', 'need'); for (const k in m.need) { const n = el('span', inv[k] >= m.need[k] ? 'ok' : ''); n.append(pic(k, 'sm'), `${Math.min(inv[k], m.need[k])}/${m.need[k]} ${STUFF[k].many.toLowerCase()}`); r.append(n); } const c = el('button', '', fx[m.id] > 0 ? 'Active' : `Make (${m.key})`); c.disabled = !can(m); c.onclick = () => { if (cast(i)) closeBag(); }; d.append(el('h3', '', m.name), el('p', '', m.text), r, c); l.append(d); }); b.append(l, el('p', 'note', 'Leaves, sand and dust are everywhere: press E on forest floor, mud or stone. Matches are kept in old urns, feathers fall where crows sit, and mushrooms like the damp.'));
-  } else {
+  } else if (tab === 'jou') TA.journal(b, el, pic, NET && NET.mate() ? null : travel);
+  else {
     b.append(el('p', 'lvl', 'Level ' + LEVEL));
     const sec = (t, n, of, list) => { const h = el('h2', 'count'); h.append(el('span', '', t), el('b', '', `${n} of ${of}`)); b.append(h, list); };
     const a = el('ul', 'locs'); [...found].forEach(i => a.append(el('li', '', PLACES[i].n))); sec('Locations', found.size, PLACES.length, found.size ? a : el('p', 'note', 'None found yet.'));
     const c = el('div', 'secs'); [...items].forEach(i => { const d = el('div'); d.append(pic(SEC[i][2]), el('span', '', SEC[i][1])); c.append(d); }); sec('Secret items', items.size, SECRETS.length, items.size ? c : el('p', 'note', 'None found yet.'));
-    b.append(el('p', 'note', portal ? 'The portal is open. Follow the green lights.' : 'When everything in this level is found, a portal opens.'));
+    b.append(el('p', 'note', portal ? 'The portal is open. Follow the green lights.' : `The portal opens when you have found every location and ${NEED} of the ${SECRETS.length} secret items.`));
   }
 }
 function openBag() { if (!play) return; halt('inv'); $('bag').hidden = false; drawBag(); $('tab-' + tab).focus(); }
 function closeBag() { $('bag').hidden = true; begin(touch ? { pointerType: 'touch' } : null); }
-$('tab-inv').onclick = () => { tab = 'inv'; drawBag(); }; $('tab-sec').onclick = () => { tab = 'sec'; drawBag(); }; $('bagx').onclick = closeBag;
+$('tab-inv').onclick = () => { tab = 'inv'; drawBag(); }; $('tab-sec').onclick = () => { tab = 'sec'; drawBag(); }; $('tab-jou').onclick = () => { tab = 'jou'; drawBag(); }; $('bagx').onclick = closeBag;
 
 /* ---------- finding a way, for the guiding lights ---------- */
 const GX = 152, GZ = 176; let trail = null;
@@ -468,7 +487,7 @@ function buildPortal() {
   const { x, y, z } = portal; ring(x, y + 2.3, z, 2.35, .42, 18, () => false, { k: 1.1, sky: 1 }); box(x - 2.6, y - .6, z - 1.1, x + 2.6, y + .22, z + 1.1, 'flag', { sky: 1 }); for (const s of [-1, 1]) box(x + s * 3.3 - .45, y - .5, z - .5, x + s * 3.3 + .45, y + 2.6 + s * .5, z + .5, 'brick', { sky: 1, top: 'moss' });
   buildMeshes(); regrid(); swirl.position.set(x, y + 2.3, z); swirl.visible = true; halo.position.set(x, y + 2.3, z); halo.scale.set(9, 9, 1); halo.visible = true; LX.push({ x, y: y + 2.3, z: z + 1.2, r: 13, c: [.25, 1.3, .8], g: 1 }, { x, y: y + 2.3, z: z - 1.2, r: 13, c: [.25, 1.3, .8], g: .8 }); way = nav(x, y + .22, z + .9); guide.visible = true; wisps.forEach(w => { w.visible = true; });
 }
-function openPortal(at) { if (portal) return; portal = at && at.x !== undefined ? at : pickPortal(); if (!at && NET) NET.portal(portal); buildPortal(); swirlU.k.value = 0; snd.portal(); say('The portal is open'); toast('Follow the green lights.'); save(); }
+function openPortal(at) { if (portal) return; portal = at && at.x !== undefined ? at : pickPortal(); if (!at && NET) NET.portal(portal); buildPortal(); swirlU.k.value = 0; snd.portal(); say('The portal is open'); toast('Follow the green lights.'); TA.opened(); { const left = SECRETS.length - items.size; if (left > 0) setTimeout(() => toast(`${left} secret item${left > 1 ? 's are' : ' is'} still hidden. You can stay and look.`), 4500); } save(); }
 function guideStep(dt) {
   swirlU.k.value = Math.min(1.4, swirlU.k.value + dt * .5); const D = Math.hypot(P.x - portal.x, P.z - portal.z);
   if ((lineT -= dt) <= 0) { lineT = .3; line = lineTo(way, portal.x, portal.y, portal.z); }
@@ -477,7 +496,7 @@ function guideStep(dt) {
   wisps.forEach((w, i) => { const p = at(Math.min(len, 2.5 + (T * 2.4 + i * 4.5) % 13)); w.position.set(p[0] + Math.cos(T * 3 + i * 2) * .4, p[1] + 1.25 + Math.sin(T * 3.4 + i * 2) * .35, p[2] + Math.sin(T * 3 + i * 2) * .4); const k = .75 + .2 * Math.sin(T * 9 + i); w.scale.set(k, k, 1); }); halo.material.opacity = .4 + .12 * Math.sin(T * 2.2);
   if (play && Math.abs(P.x - portal.x) < 1.5 && Math.abs(P.z - portal.z) < .5 && P.y < portal.y + 3 && swirlU.k.value > 1) finish();
 }
-function finish() { P.z += (P.z > portal.z ? 1.6 : -1.6); done = true; if (NET) NET.unready(); snd.portal(); openRite(); }
+function finish() { P.z += (P.z > portal.z ? 1.6 : -1.6); done = true; if (NET) NET.unready(); snd.portal(); halt('page'); $('hud').hidden = $('menu').hidden = true; TA.ending(openRite); }
 // The magic map, shown at the end of a level (rite.js draws it).
 function openRite() {
   halt('rite'); $('hud').hidden = true; $('menu').hidden = true;
@@ -485,7 +504,7 @@ function openRite() {
     give(item, id) { lore.gifts[LEVEL] = { item: item[1], icon: item[2], magic: id }; lore.known.push(id); keyMagic(); save(); }, stay: e => { RITE = null; if (NET) NET.unready(); begin(e); }, next: LEVEL < 4 ? () => travel(LEVEL + 1) : null });
 }
 // Going to another level: keep what is yours, remember the level, and start the page again there.
-function travel(n, fresh) { save(); const bag = JSON.stringify({ lore, inv, arm: ARM.met ? ARM.n : undefined }); wiped = true; try { if (NET) NET.moved(n); if (!SLOT) localStorage.setItem(KEY + 'level', n); localStorage.setItem(KEY + SLOT + 'bag', bag); if (fresh) localStorage.removeItem(KEY + SLOT + n); } catch (e) {} window.name = SLOT ? '' : 'stag:' + JSON.stringify({ level: n, bag }); location.reload(); }
+function travel(n, fresh) { save(); const bag = JSON.stringify({ lore, inv, arm: ARM.met ? ARM.n : undefined, tale: TA.state() }); wiped = true; try { if (NET) NET.moved(n); if (!SLOT) localStorage.setItem(KEY + 'level', n); localStorage.setItem(KEY + SLOT + 'bag', bag); if (fresh) localStorage.removeItem(KEY + SLOT + n); } catch (e) {} window.name = SLOT ? '' : 'stag:' + JSON.stringify({ level: n, bag }); location.reload(); }
 
 /* ---------- saving, in this browser ---------- */
 const KEY = 'the-stag-below-', SAVE = KEY + SLOT + LEVEL;
@@ -495,7 +514,7 @@ let wiped = false; function save() { if (!started || wiped) return; try { localS
 function load(s) {
   if (s.lore) takeLore(s.lore); if (s.arm !== undefined) { ARM.met = true; ARM.n = +s.arm || 0; } if (CR && s.pet) CR.load(s.pet);
   started = true; Object.assign(P, s.p); P.air = true; P.vy = 0; s.loc.forEach(i => PLACES[i] && found.add(i)); s.items.forEach(i => SEC[i] && items.add(i)); // finds from older versions that no longer exist are dropped
-  for (const k in inv) inv[k] = +(s.inv[k] || 0); (s.burnt || []).forEach(burn); (s.ev || []).forEach(e => { ev.add(e); if (LV.event) LV.event(e, true); }); if (typeof s.seen === 'string') for (let i = 0; i < s.seen.length; i++) { const v = parseInt(s.seen[i], 16); for (let b = 0; b < 4; b++) if (i * 4 + b < seen.length) seen[i * 4 + b] = v >> b & 1; }
+  for (const k in inv) inv[k] = +(s.inv[k] || 0); (s.burnt || []).forEach(burn); (s.ev || []).forEach(e => happen(e, true)); if (typeof s.seen === 'string') for (let i = 0; i < s.seen.length; i++) { const v = parseInt(s.seen[i], 16); for (let b = 0; b < 4; b++) if (i * 4 + b < seen.length) seen[i * 4 + b] = v >> b & 1; }
   if (s.fx) Object.assign(fx, s.fx); played = s.played || 0; done = !!s.done; setMood(s.mood ?? 1); lamp = !!s.lamp; if (s.feet === false) setFeet(false); if (s.tune === false) setTune(false); if (s.mapOn) setMap(true); if (s.portal) { portal = s.portal; buildPortal(); swirlU.k.value = 1.4; } P.eye = P.y; unhint(); showFound();
 }
 $('t-stuff').onclick = () => { for (const k in inv) inv[k] = Math.min(99, inv[k] + 12); if (LV.fountains) { ARM.met = true; ARM.n = ARM.max; } $('t-note').textContent = 'Added 12 of each ingredient' + (LV.fountains ? ', and filled your energy.' : '.'); };
@@ -520,11 +539,11 @@ function systems(dt) {
     h.m.G.visible = d < 48; h.g.visible = !to && started && d < 5; if (h.g.visible) { const k = .55 * Math.max(0, Math.sin(T * 1.3 + h.x * 3)) ** 10; h.g.scale.set(k + .001, k + .001, 1); }
     if (!to && play && d < bd && (!h.m.front || -dx * h.m.front[0] - dz * h.m.front[1] > .05) && (d < 1 || (dx * fxs + dz * fzs) / (Math.hypot(dx, dz) || 1) > .45)) { bd = d; aim = h; }
   }
-  if (STAR4) for (const u of STAR4.uses) { const dx = u.x - P.x, dz = u.z - P.z, d = Math.hypot(dx, dz); if (play && d < u.r && Math.abs(u.y - py) < 2.4 && u.on() && (d < 1.1 || (dx * fxs + dz * fzs) / (d || 1) > .4) && !(aim && aim.kind !== 'use' && bd < d)) { bd = d; aim = { kind: 'use', u }; } }
-  if (!play) return;
+  for (const u of STAR4 ? [...STAR4.uses, ...TA.uses] : TA.uses) { const dx = u.x - P.x, dz = u.z - P.z, d = Math.hypot(dx, dz); if (play && d < u.r && Math.abs(u.y - py) < 2.4 && u.on() && (d < 1.1 || (dx * fxs + dz * fzs) / (d || 1) > .4) && !(aim && aim.kind !== 'use' && bd < d)) { bd = d; aim = { kind: 'use', u }; } }
+  TA.step(dt, T, play); if (!play) return;
   for (const m of MAGIC) if (fx[m.id] > 0) { const was = fx[m.id]; fx[m.id] -= dt; if (was > 12 && fx[m.id] <= 12 && m.id === 'fly') toast('The flight is fading. Find somewhere to stand.'); if (fx[m.id] <= 0) { fx[m.id] = 0; snd.fade(); toast(`${m.name} has ended.`); } }
   for (const s of SEALS) if (!burnt.has(s.id) && Math.hypot(P.x - s.x, P.z - s.z) < 2.6 && Math.abs(P.y + 1 - s.y) < 3) { if (fx.ember > 0) { burn(s.id); snd.burn(); toast('The seal burns away.'); if (CR) CR.opened(s.id); save(); } else tip('seal', LV.sealTip || 'The sigil is hot. Fire might answer fire.', 25); }
-  if (found.size === PLACES.length && items.size === SECRETS.length && !portal && !(NET && NET.guest())) openPortal(); wispStep(dt); if (portal) { guideStep(dt); snd.heart(dt, clamp(1 - (Math.hypot(P.x - portal.x, P.z - portal.z, P.y - portal.y) - 3) / 110)); } reveal();
+  if (found.size === PLACES.length && items.size >= NEED && !portal && !(NET && NET.guest())) openPortal(); wispStep(dt); if (portal) { guideStep(dt); snd.heart(dt, clamp(1 - (Math.hypot(P.x - portal.x, P.z - portal.z, P.y - portal.y) - 3) / 110)); } reveal();
   if ((mapT -= dt) < 0) { mapT = .1; if (mapOn) drawMap(); } if ((saveT += dt) > 6) { saveT = 0; save(); }
   if ((hudT -= dt) < 0) { hudT = .12; const down = P.pitch < -.55 && !P.air; $('hint').textContent = aim ? (aim.kind === 'use' ? aim.u.verb() : aim.kind === 'hide' ? VERB[aim.type] : aim.kind === 'secret' ? 'Take it' : 'Take the ' + STUFF[aim.kind].one) : down ? 'Gather ' + STUFF[GROUND[surf()]].one : ''; $('hint').hidden = !aim && !down; barStep(); $('en').hidden = !ARM.met; $('ts').hidden = !ARM.met; $('enb').style.transform = `scaleX(${ARM.n / ARM.max})`; $('ent').textContent = Math.floor(ARM.n);
     for (const [x, z, t] of LV.signs || []) if (Math.hypot(P.x - x, P.z - z) < 2.8) tip('sign' + x, t, 90); }
@@ -533,7 +552,7 @@ function systems(dt) {
 const LX = [...LIGHTS, ...LV.lights];
 // The companion, the goblins and the acid rain, where a level has them (creatures.js).
 const how = () => !ARM.met ? 'Your gremlin steps in front of you.' : touch ? 'Tap Shoot: your energy finds the nearest one.' : 'Click or press Q: your energy finds the nearest one.';
-CR = LV.creatures ? makeCreatures({ armed: () => ARM.met, how, struck, P, scene, snd, LX, inv, puffMat, burnt, blocked, floorAt, headroom, toast, say, tip, calm, clock: () => T, inside: () => inside, flying: () => fx.fly > 0, save: () => save(), guest: () => !!NET && NET.guest(), rain: () => NET && NET.rain(), hitFar: i => NET && NET.hitFar(i) }) : null;
+CR = LV.creatures ? makeCreatures({ bow: () => VG ? VG.down() : 0, armed: () => ARM.met, how, struck, P, scene, snd, LX, inv, puffMat, burnt, blocked, floorAt, headroom, toast, say, tip, calm, clock: () => T, inside: () => inside, flying: () => fx.fly > 0, save: () => save(), guest: () => !!NET && NET.guest(), rain: () => NET && NET.rain(), hitFar: i => NET && NET.hitFar(i) }) : null;
 ARM = makeArms({ P, cam, scene, snd, LX, puffMat, CR, tip, toast, touch: () => touch, started: () => started, shot: p => NET && NET.shot(p), save: () => save(), wall: (x, y, z) => { const c = LV.roof(x, z); if (y < 13.5 && c < 90 ? y > c || y < LV.floor(x, z) : y < groundH(x, z)) return true; for (const b of cellAt(x, z).b) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y > b.y0 && y < b.y1) return true; return false; } });
 if (LV.vigil) VG = makeVigil({ woke: () => NET && NET.woke(), P, scene, snd, inside: () => inside, clock: () => T });
 // A goblin that reaches you knocks you back and shakes some energy loose. Nothing worse, yet.
@@ -541,7 +560,10 @@ function struck(q) {
   const a = Math.atan2(P.x - q.x, P.z - q.z); for (let i = 0; i < 12; i++) { const x = P.x + Math.sin(a) * .11, z = P.z + Math.cos(a) * .11; if (blocked(x, z, P.y) || Math.abs(floorAt(x, z, P.y) - P.y) > .5) break; P.x = x; P.z = z; }
   hurtK = 1; snd.hurt(); const l = Math.round(ARM.lose(5)); toast(l ? `The goblin knocks ${l} energy out of you.` : 'The goblin knocks you back.');
 }
-if (LEVEL === 4) cam.far = 260, STAR4 = makeStar({ P, cam, scene, snd, LX, puffMat, toast, tip, inv, calm, blink: k => { fade = k; }, kind: () => { try { return NET ? NET.kind() : +(localStorage.getItem('the-stag-below-hero') || 0) === 1 ? 1 : 0; } catch (e) { return 0; } }, flying: () => fx.fly > 0, ember: () => fx.ember > 0, lamp: () => lamp, inside: () => inside, burst: (...a) => CR.burst(...a), save: () => save(), hands: v => ARM.hands(v), emit: id => { ev.add(id); LV.event(id, false, ''); save(); } });
+// Something has happened in this level, here or at the other player's side.
+function happen(id, quiet, who) { ev.add(id); if (TA) TA.event(id, quiet, who); if (LV.event) LV.event(id, quiet, who); }
+function emit(id) { happen(id, false, ''); save(); }
+if (LEVEL === 4) cam.far = 260, STAR4 = makeStar({ P, cam, scene, snd, LX, puffMat, toast, tip, inv, calm, blink: k => { fade = k; }, kind: () => { try { return NET ? NET.kind() : +(localStorage.getItem('the-stag-below-hero') || 0) === 1 ? 1 : 0; } catch (e) { return 0; } }, flying: () => fx.fly > 0, ember: () => fx.ember > 0, lamp: () => lamp, inside: () => inside, burst: (...a) => CR.burst(...a), save: () => save(), hands: v => ARM.hands(v), emit, once: k => TA.once(k), petShown: v => CR ? CR.shown(v) : false });
 // Fire licks round a sigil that is a door, so that you can tell it from the ones that are only marks.
 const doorF = SEALS.flatMap(s => { const w = s.box.x1 - s.box.x0 > s.box.z1 - s.box.z0, r = 1.55; return Array.from({ length: 9 }, (_, i) => { const a = i * .698, f = new THREE.Sprite(flameM), h = Math.cos(a) * r, side = LIGHTS.find(l => l.seal === s.id); f.position.set(w ? s.x + h : lerp(s.x, side.x, .28), s.y + Math.sin(a) * r, w ? lerp(s.z, side.z, .28) : s.z + h); f.renderOrder = 7; scene.add(f); return { f, id: s.id, i }; }); });
 const put = (u, a) => u.value.set(a[0], a[1], a[2]);
@@ -588,7 +610,7 @@ function draw() { if (STAR4 && started) STAR4.reflect(renderer); renderer.setRen
 function frame(t) { if (window.GAME.hold) return; requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (play || !started) update(dt); draw(); }
 
 /* ---------- start ---------- */
-window.GAME = { star: () => STAR4, ends: () => aim && aim.u, scene, ev, net: () => NET, rite: () => RITE, LV, lore, MAGIC, openRite, travel, arms: () => ARM, vigil: () => VG, creatures: () => CR, wayBlue: () => way2, hides, snd, state, stroll, getAim: () => aim, toPath, pickPortal, items, inv, fx, burnt, cast, take, openPortal, nav, navAt, setMap, openBag, closeBag, burn, picks, regrid, portal: () => portal, PLACES, P, cam, update, draw, blocked, floorAt, walk, keys, found, renderer, setMood: i => { setMood(i, true); Object.assign(cur, JSON.parse(JSON.stringify((({ fog, top, amb, sun, shaft, far, moon }) => ({ fog, top, amb, sun, shaft, far, moon }))(MOODS[i])))); }, lamp: v => { lamp = v; }, begin, hold: false };
+window.GAME = { tale: () => TA, star: () => STAR4, ends: () => aim && aim.u, scene, ev, net: () => NET, rite: () => RITE, LV, lore, MAGIC, openRite, travel, arms: () => ARM, vigil: () => VG, creatures: () => CR, wayBlue: () => way2, hides, snd, state, stroll, getAim: () => aim, toPath, pickPortal, items, inv, fx, burnt, cast, take, openPortal, nav, navAt, setMap, openBag, closeBag, burn, picks, regrid, portal: () => portal, PLACES, P, cam, update, draw, blocked, floorAt, walk, keys, found, renderer, setMood: i => { setMood(i, true); Object.assign(cur, JSON.parse(JSON.stringify((({ fog, top, amb, sun, shaft, far, moon }) => ({ fog, top, amb, sun, shaft, far, moon }))(MOODS[i])))); }, lamp: v => { lamp = v; }, begin, hold: false };
 // Two players (net.js): what the other one can do to this world, and what they need to know of it.
 function duo(fresh) {
   NET = makeNet({ P, cam, scene, snd, LX, toast, level: LEVEL, slot: SLOT, fresh, begin, sets: { loc: found, items, burnt, ev }, playing: () => play, begun: () => started, portal: () => portal && { x: portal.x, y: portal.y, z: portal.z }, gift: () => lore.gifts[LEVEL] ? lore.gifts[LEVEL].item : '',
@@ -596,11 +618,11 @@ function duo(fresh) {
       if (k === 'loc') { if (!PLACES[i]) return; found.add(i); if (who) { toast(`${who} reached ${PLACES[i].n}.`); snd.fade(); } if (CR) CR.found(PLACES[i].n); }
       else if (k === 'items') { if (!SEC[i]) return; items.add(i); if (who) { toast(`${who} found: ${SEC[i][1]}`, SEC[i][2]); snd.secret(); } }
       else if (k === 'burnt') { if (!SEALS.some(s => s.id === i)) return; burn(i); if (who) { snd.burn(); toast(`${who} burned a seal away.`); } if (CR) CR.opened(i); }
-      else { ev.add(i); if (LV.event) LV.event(i, !who, who); } showFound(); save(); },
+      else happen(i, !who, who); showFound(); save(); },
     setPortal(p, force) { if (portal) { if (force && Math.hypot(p.x - portal.x, p.z - portal.z) > 1) { portal = p; save(); location.reload(); } return; } started = true; openPortal(p); },
     pose: () => ({ x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, play, fly: fx.fly > 0, air: P.air, lamp, begun: started, done, share: CR && CR.share() }),
     shot: (a, b) => { ARM.show(a, b); if (Math.hypot(P.x - a[0], P.z - a[2]) < 25) snd.bolt(); }, hit: i => { if (CR && CR.gobs[i]) CR.hurt(CR.gobs[i]); }, rain: () => CR && CR.startStorm(), wake: () => VG && VG.wake(), mateStep: (dt, m) => CR && CR.mate(dt, m), reveal: revealMate,
-    lit: g => g.traverse(o => { o.frustumCulled = false; }), myHero() { if (STAR4) STAR4.dress(); }, go(code) { save(); if (!SLOT) try { const b = KEY + 'with-' + code + '-bag'; if (!localStorage.getItem(b)) localStorage.setItem(b, JSON.stringify({ lore: { known: lore.known, gifts: {} }, inv, arm: ARM.met ? ARM.n : undefined })); } catch (e) {} wiped = true; location.reload(); }, home() { save(); wiped = true; window.name = ''; location.reload(); },
+    lit: g => g.traverse(o => { o.frustumCulled = false; }), myHero() { if (STAR4) STAR4.dress(); }, go(code) { save(); if (!SLOT) try { const b = KEY + 'with-' + code + '-bag'; if (!localStorage.getItem(b)) localStorage.setItem(b, JSON.stringify({ lore: { known: lore.known, gifts: {} }, inv, arm: ARM.met ? ARM.n : undefined, tale: TA.state() })); } catch (e) {} wiped = true; location.reload(); }, home() { save(); wiped = true; window.name = ''; location.reload(); },
     goTo(x, y, z) { for (const [a, b] of [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2], [0, 0]]) { const f = floorAt(x + a, z + b, y + .3); if (f > -20 && Math.abs(f - y) < 1.2 && !blocked(x + a, z + b, f, 1)) { P.x = x + a; P.z = z + b; P.y = P.eye = f; P.vy = 0; P.air = false; P.yaw = Math.atan2(a, b); fade = .8; return true; } } toast('There is no room to stand there. Try again in a moment.'); return false; },
     changed() { if (NET && NET.both() && RITE) { RITE.leave(); RITE = null; } else if (RITE && !$('rite').hidden) RITE.draw(); if (NET) NET.paint(); }, leaveOn() { travel(LEVEL + 1); } });
   // portraits for the two heroes
@@ -613,6 +635,7 @@ function boot(d) {
   let s = null, bag = null; try { s = JSON.parse(localStorage.getItem(SAVE)); bag = JSON.parse(localStorage.getItem(KEY + SLOT + 'bag') || localStorage.getItem(KEY + 'bag')); } catch (e) {} if (!bag && !SLOT && /^stag:/.test(window.name)) try { bag = JSON.parse(JSON.parse(window.name.slice(5)).bag); } catch (e) {}
   if (bag) { takeLore(bag.lore); if (bag.arm !== undefined && !(s && s.v === 1)) { ARM.met = true; ARM.n = +bag.arm || 0; } if (!(s && s.v === 1)) for (const k in inv) inv[k] = +(bag.inv[k] || 0); }
   const fresh = !(s && s.v === 1); if (d && d.p && (d.level || 1) === LEVEL && !(s && (s.at || 0) > (d.at || 0))) s = { loc: [], items: [], inv: {}, burnt: [], played: 0, ...d, v: 1 }; // the page was updated while open
+  TA = makeTale({ P, scene, snd, puffMat, toast, tip, say, emit, key: KEY + SLOT, bag: bag && bag.tale, gifts: { ...(s && s.lore && s.lore.gifts), ...lore.gifts }, sight: () => fx.sight > 0, pet: () => CR && CR.calm(), portal: () => portal });
   if (s && s.v === 1) load(s); else { unhint(); showFound(); }
   size(); drawBase(); duo(fresh); $('go').disabled = false; $('go').textContent = started ? 'Keep walking' : LV.enter || 'Enter the forest'; if (started) update(.001); requestAnimationFrame(frame);
 }
