@@ -239,13 +239,19 @@ function box(x0, y0, z0, x1, y1, z1, m = 'brick', o = {}) {
   face([x0, y1, z1], [1, 0, 0], [0, 0, -1], X, Z, x0, -z1, B(topM)); face([x0, y0, z0], [1, 0, 0], [0, 0, 1], X, Z, x0, z0);
   if (!o.ghost) boxes.push({ x0, y0, z0, x1, y1, z1 });
 }
+// The top of a round platform: laid in square tiles of 1 m like every other floor. One big fan of triangles would drag the paving along with every step you take.
+function roundFloor(b, rim, c, r, o = {}) {
+  const T = 1, y = c[1], X = Math.floor((c[0] - r) / T), Z = Math.floor((c[2] - r) / T), N = Math.ceil(2 * r / T) + 1;
+  const cut = (P, ax, v, s) => { const Q = []; P.forEach((p, i) => { const q = P[(i + 1) % P.length], a = (p[ax] - v) * s, e = (q[ax] - v) * s; if (a >= 0) Q.push(p); if (a * e < 0) { const t = a / (a - e); Q.push([p[0] + (q[0] - p[0]) * t, y, p[2] + (q[2] - p[2]) * t]); } }); return Q; };
+  for (let i = X; i < X + N; i++) { const col = cut(cut(rim, 0, i * T, 1), 0, (i + 1) * T, -1); if (col.length < 3) continue; for (let j = Z; j < Z + N; j++) { const P = cut(cut(col, 2, j * T, 1), 2, (j + 1) * T, -1); for (let k = 2; k < P.length; k++) tri(b, [P[0], P[k - 1], P[k]], [P[0], P[k - 1], P[k]].map(p => [p[0] / 2, -p[2] / 2]), { ...o, n: [0, 1, 0] }); } }
+}
 // A tapered many-sided beam between two points: columns, trunks, branches, antlers.
 function beam(b, p, q, r0, r1, sides = 6, o = {}) {
   const d = unit(sub(q, p)), up = Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0], s = unit(cross(up, d)), t = cross(d, s), L = Math.hypot(...sub(q, p)), seg = Math.max(1, Math.round(L / 2.2));
   const at = (i, k) => { const a = i / sides * Math.PI * 2, f = k / seg, r = lerp(r0, r1, f), c = Math.cos(a) * r, e = Math.sin(a) * r; return [p[0] + d[0] * L * f + s[0] * c + t[0] * e, p[1] + d[1] * L * f + s[1] * c + t[1] * e, p[2] + d[2] * L * f + s[2] * c + t[2] * e]; };
   const rep = Math.max(1, Math.round(r0 * 3));
   for (let k = 0; k < seg; k++) for (let i = 0; i < sides; i++) { const u0 = i / sides * rep, u1 = (i + 1) / sides * rep, v0 = k * L / seg / 2, v1 = (k + 1) * L / seg / 2; quad(b, at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], o); }
-  for (const [k, e, f] of [[seg, q, 1], [0, p, 0]]) for (let i = 0; i < sides; i++) { const a = at(i, k), c = at(i + 1, k), U3 = [[.5, .5], [.5 + r0 * .4, .5], [.5, .5 + r0 * .4]]; tri(b, f ? [e, a, c] : [e, c, a], U3, o); }
+  for (const [k, e, f] of [[seg, q, 1], [0, p, 0]]) if (f && d[1] > .99 && r1 >= 1.2) roundFloor(b, Array.from({ length: sides }, (_, i) => at(i, k)), e, r1, o); else for (let i = 0; i < sides; i++) { const a = at(i, k), c = at(i + 1, k), U3 = [[.5, .5], [.5 + r0 * .4, .5], [.5, .5 + r0 * .4]]; tri(b, f ? [e, a, c] : [e, c, a], U3, o); }
 }
 function column(x, z, y0, y1, r = .55, whole = true, o = {}) {
   box(x - r * 1.35, y0, z - r * 1.35, x + r * 1.35, y0 + .4, z + r * 1.35, 'brick', { ...o, ghost: 1 });
