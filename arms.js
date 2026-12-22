@@ -18,7 +18,7 @@ function makeArms(C) {
     const g = target(), a = palm(), d = dir(); if (g) A.n--; wait = .32; kick = 1; b.g = g; if (g) { g.aimed = (g.aimed || 0) + 1; C.shot(g.G.position); } b.p = a; b.v = d.map((v, i) => v * 13 + (i === 1 ? 1.5 : 0)); b.t = g ? 3 : .9; b.h = []; snd.bolt(); if (!g && !(CR && CR.targets().some(q => q.on))) C.tip('noaim', 'No goblin in sight. The bolt finds its own target when there is one.', 60);
   }
   const drop = b => { b.t = 0; b.to = null; b.s.visible = b.c.visible = false; b.tr.forEach(s => { s.visible = false; }); if (b.g) { b.g.aimed = Math.max(0, (b.g.aimed || 1) - 1); b.g = null; } };
-  return Object.assign(A, {
+  return Object.assign(A, { hands(v) { const was = hand[0].visible; [...hand, ...orbit].forEach(s => { s.visible = v && (hand.includes(s) || A.n >= 1); }); return was; },
     max: MAX, show(a, to) { const b = bolts.find(q => q.t <= 0); if (!b) return; b.g = null; b.to = to; b.p = [...a]; b.v = [0, 2, 0]; b.t = 2.5; b.h = []; }, target, armed: () => A.met, shoot, lose(k) { const l = Math.min(A.n, k); A.n -= l; return l; },
     step(dt, play) {
       T += dt; wait -= dt; kick = Math.max(0, kick - dt * 5); if (play && A.firing && A.met) shoot();

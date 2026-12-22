@@ -1,4 +1,5 @@
 // core.js: what every level is built from. Random numbers, textures, the console-style material, blocks, beams and small props.
+let STAR4 = null; // what burns, moves and watches in level 4 (star.js); nothing in the other levels
 // Units are metres. North is -z. Everything is generated, no image files.
 const WORLD = { seed: 7, pines: 520, oaks: 95, deadTrees: 90, ferns: 1300, mist: 64 };
 

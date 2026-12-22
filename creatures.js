@@ -76,7 +76,7 @@ function makeCreatures(C) {
   function chase(g, q, d, dt) {
     const v = g.sp * dt, a = Math.atan2(P.x - q.x, P.z - q.z); if (g.push > 0) { g.push -= dt; const x = q.x - Math.sin(a) * dt * 5, z = q.z - Math.cos(a) * dt * 5; if (!blocked(x, z, q.y, 1) && Math.abs(floorAt(x, z, q.y) - q.y) < .5) { q.x = x; q.z = z; } return; }
     if (d < 1.25) { g.near += dt; if (g.near > .55) { g.near = -1.4; C.struck(q); } return; } let ok = false;
-    for (const o of [0, .5, -.5, 1, -1, 1.6, -1.6]) { const w = a + o * (g.side || 1), x = q.x + Math.sin(w) * .45, z = q.z + Math.cos(w) * .45; if (blocked(x, z, q.y, 1)) continue; const f = floorAt(x, z, q.y); if (Math.abs(f - q.y) > .55 || f < -20) continue; q.x += Math.sin(w) * v; q.z += Math.cos(w) * v; q.y += (floorAt(q.x, q.z, q.y) - q.y) * Math.min(1, dt * 10); ok = true; if (o) g.side = Math.sign(o) * (g.side || 1); break; }
+    for (const o of [0, .5, -.5, 1, -1, 1.6, -1.6]) { const w = a + o * (g.side || 1), x = q.x + Math.sin(w) * .45, z = q.z + Math.cos(w) * .45; if (blocked(x, z, q.y, 1) || LV.fence && LV.fence(q.x, q.z, x, z)) continue; const f = floorAt(x, z, q.y); if (Math.abs(f - q.y) > .55 || f < -20) continue; q.x += Math.sin(w) * v; q.z += Math.cos(w) * v; q.y += (floorAt(q.x, q.z, q.y) - q.y) * Math.min(1, dt * 10); ok = true; if (o) g.side = Math.sign(o) * (g.side || 1); break; }
     g.lost = ok && d < 24 ? 0 : g.lost + dt; if (g.lost > 5) { g.on = false; g.G.visible = false; burst(q.x, q.y + .5, q.z, 6, 1.4, true, .6); } // lost you: gone in a puff
   }
   function globStep(dt) {
@@ -88,7 +88,7 @@ function makeCreatures(C) {
   /* ---------- goblins ---------- */
   // Looks for a clear straight run towards you, so they never walk through a wall.
   function runway(min, max) {
-    for (let t = 0; t < 26; t++) { const a = t < 14 ? Math.atan2(-Math.sin(P.yaw), -Math.cos(P.yaw)) + (Math.random() - .5) * 1.8 : Math.random() * 6.28, L = []; let x = P.x, z = P.z, y = floorAt(x, z, P.y); for (let d = .5; d <= max; d += .5) { const a1 = P.x + Math.sin(a) * d, b1 = P.z + Math.cos(a) * d; if (blocked(a1, b1, y, 1)) break; const f = floorAt(a1, b1, y); if (Math.abs(f - y) > .55 || f < -20) break; x = a1; z = b1; y = f; L.push([x, y, z]); } if (L.length * .5 >= min) return L; } return null;
+    for (let t = 0; t < 26; t++) { const a = t < 14 ? Math.atan2(-Math.sin(P.yaw), -Math.cos(P.yaw)) + (Math.random() - .5) * 1.8 : Math.random() * 6.28, L = []; let x = P.x, z = P.z, y = floorAt(x, z, P.y); for (let d = .5; d <= max; d += .5) { const a1 = P.x + Math.sin(a) * d, b1 = P.z + Math.cos(a) * d; if (blocked(a1, b1, y, 1) || LV.fence && LV.fence(x, z, a1, b1)) break; const f = floorAt(a1, b1, y); if (Math.abs(f - y) > .55 || f < -20) break; x = a1; z = b1; y = f; L.push([x, y, z]); } if (L.length * .5 >= min) return L; } return null;
   }
   function raid(n) {
     let c = 0; for (const g of gobs) { if (c >= n || g.on || g.dying > 0) continue; const L = runway(8, 15); if (!L) continue; const big = FIGHT && stage.raid > 3 && c === 0; g.on = true; g.marked = false; g.big = big ? 1.35 : FIGHT ? .92 : 1; g.hp = big ? 3 : FIGHT && stage.raid > 1 && c % 2 ? 2 : 1; g.flash = 0; g.aimed = 0; g.push = 0; g.near = 0; g.lost = 0; g.L = L; g.i = L.length - 1; g.wait = c * .7 + Math.random() * .4; g.G.position.set(...L[g.i]); g.G.scale.setScalar(.01); g.G.visible = true; g.sp = big ? 1.5 : FIGHT ? 1.7 + Math.min(.7, stage.raid * .12) + Math.random() * .4 : 1.9 + Math.random() * .7; c++; burst(L[g.i][0], L[g.i][1] + .4, L[g.i][2], 6, 1.4, true, .7); }

@@ -14,15 +14,16 @@ buildMeshes();
 INST.forEach(m => scene.add(m));
 
 /* sky */
-const skyU = { uFogOut: U.uFogOut, uTop: { value: new THREE.Vector3() }, uMoon: { value: 0 }, uTime: U.uTime };
+const skyU = { uFogOut: U.uFogOut, uTop: { value: new THREE.Vector3() }, uMoon: { value: 0 }, uBand: { value: new THREE.Vector3() }, uTime: U.uTime }; // uBand: light behind the hills (level 4)
 const sky = new THREE.Mesh(new THREE.SphereGeometry(120, 16, 12), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: skyU,
   vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec3 d;uniform vec3 uFogOut,uTop;uniform float uMoon,uTime;
+  fragmentShader: `varying vec3 d;uniform vec3 uFogOut,uTop,uBand;uniform float uMoon,uTime;
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
   float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
   void main(){vec3 e=normalize(d);float y=clamp(e.y,0.,1.);vec3 c=mix(uFogOut,uTop,smoothstep(.12,.75,y));
   vec2 q=e.xz/(y+.25)*2.2+uTime*.012;float k=n(q)*.6+n(q*2.3)*.4;c*=1.+(k-.5)*.5*smoothstep(.15,.5,y);
+  c+=uBand*smoothstep(.0,.2,y)*smoothstep(.72,.22,y)*(.7+.6*k);
   float m=dot(e,normalize(vec3(.42,.5,-.76)));c+=uMoon*(vec3(.75,.82,.9)*step(.9975,m)*(.75+.25*n(e.xy*60.))+vec3(.14,.19,.26)*pow(max(m,0.),40.));
   gl_FragColor=vec4(c,1.);}`
 })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
@@ -241,10 +242,25 @@ const snd = (() => {
   let tune = true, tuneAt = 14, tuneN = 0; S.music = v => { if (v !== undefined) tune = v; return tune; };
   const bow = (bus, f, t, d, g) => { const o = A.createOscillator(), p = A.createOscillator(), v = A.createOscillator(), vg = A.createGain(), q = A.createBiquadFilter(), e = A.createGain(); o.type = p.type = 'sawtooth'; o.frequency.value = f; p.frequency.value = f * 1.004; v.frequency.value = 5; vg.gain.value = f * .005; v.connect(vg); vg.connect(o.frequency); vg.connect(p.frequency); q.type = 'lowpass'; q.frequency.value = f * 3.2; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + d * .35); e.gain.linearRampToValueAtTime(g * .7, t + d * .8); e.gain.linearRampToValueAtTime(0, t + d * 1.12); o.connect(q); p.connect(q); q.connect(e).connect(bus); for (const x of [o, p, v]) { x.start(t); x.stop(t + d * 1.2); } };
   const pluck = (bus, f, t, d, g) => { for (const [m, k, y] of [[1, 1, 'triangle'], [2, .3, 'sine'], [3.01, .12, 'sine']]) { const o = A.createOscillator(), e = A.createGain(); o.type = y; o.frequency.value = f * m; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g * k, t + .012); e.gain.exponentialRampToValueAtTime(.0001, t + d / Math.sqrt(m)); o.connect(e).connect(bus); o.start(t); o.stop(t + d + .05); } };
-  S.tune = lev => { if (!A) return 0; const b = A.createGain(), d = A.createGain(), w = A.createGain(), t = A.currentTime + .1, v = tuneN++ % 3; b.connect(d).connect(dry); b.connect(w).connect(wet); const line = v === 0 ? DIES : v === 1 ? [...DIES, ...SOLVET] : [...DIES.slice(0, 4), [1, 2.4, 'o'], ...DIES.slice(4)], beat = [0, .78, 1.02, 1.1][lev], hz = s => 146.83 * 2 ** (s / 12), len = line.reduce((a, q) => a + q[1], 0) * beat; let at = t; b.gain.value = 1;
+  S.tune = lev => { if (!A) return 0; const b = A.createGain(), d = A.createGain(), w = A.createGain(), t = A.currentTime + .1, v = tuneN++ % 3; b.connect(d).connect(dry); b.connect(w).connect(wet); const line = v === 0 ? DIES : v === 1 ? [...DIES, ...SOLVET] : [...DIES.slice(0, 4), [1, 2.4, 'o'], ...DIES.slice(4)], beat = [0, .78, 1.02, 1.1, 1.24][lev], hz = s => 146.83 * 2 ** (s / 12), len = line.reduce((a, q) => a + q[1], 0) * beat; let at = t; b.gain.value = 1;
     if (lev === 1) { d.gain.value = .6; w.gain.value = .9; line.forEach(([s, n], i) => { pluck(b, hz(s + 12), at, 2.6, .085); if (i % 4 === 0) pluck(b, hz([-12, -5, -9, -12][i / 4 % 4]), at, 3.4, .07); if (i % 4 === 2) pluck(b, hz(s + 19), at + beat * .5, 2, .025); at += n * beat; }); }
     else if (lev === 2) { d.gain.value = .5; w.gain.value = 1; line.forEach(([s, n], i) => { bow(b, hz(s - 12), at, n * beat, .1); if (i % 4 === 3) pluck(b, hz(s + 13), at + .5, 3, .03); at += n * beat; }); bow(b, hz(-24), t, len * .5, .08); bow(b, hz(-23), t + len * .5, len * .5, .07); }
+    else if (lev === 4) { d.gain.value = .5; w.gain.value = 1.2; line.forEach(([s, n], i) => { bow(b, hz(s - 24), at, n * beat, .11); if (i % 2) pluck(b, hz(s - 12), at, 3, .05); if (i % 4 === 0) bell(at, hz(-12), .05); at += n * beat; }); choir(b, t + len * .3, [[-12, len * .4, 'u'], [-11, len * .3, 'o']], 4, .16); }
     else { d.gain.value = .4; w.gain.value = 1.3; line.forEach(([s, n], i) => { pluck(b, hz(s + 24), at, 3.6, .035); pluck(b, hz(s + 24) * 1.007, at + .03, 3.2, .022); if (i % 4 === 0) pluck(b, hz(s + 18), at + beat * .5, 3, .014); at += n * beat; }); choir(b, t, [[-12, len * .5, 'u'], [-11, len * .25, 'o'], [-12, len * .25, 'u']], 4, .2); bell(t + len, 73.4, .07); } return len; };
+  // --- level 4 ---
+  // Thunder: a crack if it is close, then a long roll. k: strength. late: seconds after the flash.
+  S.thunder = (k, late) => { if (!A) return; const t = A.currentTime + late, o = 1 - inside * .75; if (k > .8) hit(t, .3, .3 * o, 1400, .5, .8); for (let i = 0; i < 7; i++) hit(t + i * .33 + Math.random() * .2, 1.3 + Math.random(), .55 * k * o * (1 - i / 9), 60 + Math.random() * 70, .7, .7); tone(46, t, 2.6, .28 * k * o, 'sine', .6, .5); };
+  // Somebody far away. Only the echo of it reaches you.
+  S.scream = g => { if (!A) return; const t = A.currentTime + .05, o = A.createOscillator(), r = A.createOscillator(), rg = A.createGain(), e = A.createGain(), lp = A.createBiquadFilter(), d = 1.3 + Math.random() * .9, p = 520 + Math.random() * 260; o.type = 'sawtooth'; o.frequency.setValueAtTime(p * .8, t); o.frequency.linearRampToValueAtTime(p * 1.45, t + d * .22); o.frequency.linearRampToValueAtTime(p * 1.3, t + d * .6); o.frequency.exponentialRampToValueAtTime(p * .5, t + d); r.frequency.value = 23 + Math.random() * 14; rg.gain.value = p * .07; r.connect(rg).connect(o.frequency); lp.type = 'lowpass'; lp.frequency.value = 1900; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.22 * g, t + .12); e.gain.setValueAtTime(.2 * g, t + d * .6); e.gain.linearRampToValueAtTime(0, t + d);
+    for (const [f, q, k] of [[1050, 5, 1], [2700, 7, .5], [650, 3, .5]]) { const b = A.createBiquadFilter(), bg = A.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; bg.gain.value = k; o.connect(b).connect(bg).connect(lp); } lp.connect(e); e.connect(wet); const dg = A.createGain(); dg.gain.value = .06; e.connect(dg).connect(dry); for (const x of [o, r]) { x.start(t); x.stop(t + d + .1); } };
+  S.ignite = () => { if (!A) return; const t = A.currentTime; hit(t, .5, .16, 2600, .6, .4); hit(t + .12, 1.8, .55, 190, .6, .7); tone(70, t + .1, 1, .3, 'sine', 1.6, .5); };
+  S.whoosh = () => { if (!A) return; const t = A.currentTime; for (let i = 0; i < 9; i++) hit(t + i * .3, .8, .2 + i * .012, 260 + i * 60, .5, .7); tone(55, t, 3, .22, 'sawtooth', 1.7, .8); };
+  S.lever = () => { if (!A) return; const t = A.currentTime; for (const [d, f] of [[0, 900], [.18, 620], [.5, 300]]) { hit(t + d, .09, .3, f, 3, .7); tone(f * .5, t + d, .12, .06, 'square', .7, .6); } };
+  S.grind = g => { if (!A) return; const t = A.currentTime + .4; for (let i = 0; i < 12; i++) { hit(t + i * .15, .24, .32 * g, 90 + Math.random() * 60, 1.4, .6); hit(t + i * .15 + .05, .1, .05 * g, 1500 + Math.random() * 900, 4, .6); } hit(t + 1.9, .3, .5 * g, 80, .8, .8); };
+  S.glass = g => { if (!A) return; const t = A.currentTime; [1174.7, 1661.2, 1244.5, 2349.3, 1760].forEach((f, i) => { tone(f, t + i * .11, 3.4, .028 * g, 'sine', .985, 1); tone(f * 1.007, t + i * .11, 2.8, .016 * g, 'triangle', 1.01, 1); }); tone(98, t, 3, .16 * g, 'sine', 1.02, .8); };
+  S.dies = () => { if (!A) return; const b = newBus(.6, 1.2), t = A.currentTime + .1, L = DIES.map(([s, d, v]) => [s, d * .78, v]); choir(b, t, L, 6, .5); choir(b, t, L.map(([s, d, v]) => [s - 12, d, v]), 5, .55); choir(b, t, L.map(([s, d, v]) => [s + 7, d, v]), 3, .16); bell(t, 73.4, .16); bell(t + 3.4, 73.4, .13); };
+  S.hurtLow = () => { if (!A) return; const t = A.currentTime; hit(t, .9, .5, 90, .7, .7); tone(52, t, 1.6, .4, 'sine', .55, .6); };
+  let fireG = null; S.fire = k => { if (!A) return; if (!fireG) [, fireG] = loop('bandpass', 420, .5); const t = A.currentTime; fireG.gain.setTargetAtTime(k * .2, t, .3); if (k > .2 && Math.random() < .1 * k) hit(t, .05, .12 * k, 1600 + Math.random() * 1800, 2, .3); };
   // --- the energy ---
   S.bolt = () => { if (!A) return; const t = A.currentTime; tone(980, t, .22, .075, 'triangle', .3, .4); tone(1470, t, .12, .035, 'sine', .5, .5); hit(t, .1, .08, 3200, 1, .3); };
   S.zap = () => { if (!A) return; const t = A.currentTime; hit(t, .22, .2, 900, .7, .5); tone(260, t, .25, .1, 'sawtooth', .4, .4); tone(1900, t, .15, .03, 'sine', .4, .7); };
@@ -322,7 +338,7 @@ const floorNear = (x, z, y) => floorAt(x, z, y - STEP);
 let aim = null, owlK = 0;
 function take() {
   if (!play) return;
-  if (aim) { const o = aim; aim = null; take.t = T;
+  if (STAR4 && STAR4.cine()) { STAR4.skip(); return; } if (aim) { const o = aim; aim = null; take.t = T; if (o.kind === 'use') { o.u.act(); return; }
     if (o.kind === 'hide') { o.opened = true; snd.open(o.type); if (!o.secret) { inv.match = Math.min(99, inv.match + 3); o.wait = RESPAWN; setTimeout(() => { snd.take(); toast('+3 matches', 'match'); recipeTip(); }, 380); } save(); return; }
     if (o.kind === 'secret') { items.add(o.i); snd.secret(); toast(SEC[o.i][1], SEC[o.i][2]); const left = SECRETS.length - items.size; if (left === 0 && found.size < PLACES.length) toast('That was the last secret item. Some locations are still hidden.'); }
     else { inv[o.kind]++; o.wait = RESPAWN; snd.take(); toast('+1 ' + STUFF[o.kind].one, o.kind); recipeTip(); } save(); return; }
@@ -333,7 +349,7 @@ const unhint = () => MAGIC.forEach(m => { hinted[m.id] = can(m) ? 1 : 0; });
 // Says, and sings, that a recipe is complete. Several at once take turns.
 function recipeTip() { let n = 0; MAGIC.forEach((m, i) => { if (can(m) && !hinted[m.id]) { hinted[m.id] = 1; setTimeout(() => { toast(`You can make ${m.name}. Press ${m.key}.`); if (play) snd.ready(i); }, 900 + 5200 * n++); } }); }
 function cast(i) {
-  const m = MAGIC[i]; if (!can(m)) { toast(`${m.name} needs ` + Object.keys(m.need).map(k => `${m.need[k]} ${STUFF[k].many.toLowerCase()}`).join(' and ')); return false; }
+  const m = MAGIC[i]; if (!can(m)) { toast(`${m.name} needs ` + Object.keys(m.need).map(k => `${m.need[k]} ${STUFF[k][m.need[k] > 1 ? 'many' : 'one'].toLowerCase()}`).join(' and ')); return false; }
   for (const k in m.need) inv[k] -= m.need[k]; fx[m.id] = m.time; unhint(); snd.cast(i % 3); if (m.id === 'wisp') way2 = null; if (m.id === 'fly') { snd.chant(true); FV.x = FV.z = 0; FV.y = 2.4; P.y = headroom(P.x, P.z, P.y, P.y + .3); P.air = true; }
   toast(m.on); save(); return true;
 }
@@ -360,7 +376,8 @@ function reveal() { if (Math.hypot(P.x - rx, P.z - rz) < 1 && Math.abs(P.y - ry)
 let mateX = 1e9, mateZ = 0; const revealMate = (x, z) => { if (Math.hypot(x - mateX, z - mateZ) > 1.5) { mateX = x; mateZ = z; uncover(x, z, 7); } };
 function uncover(x, z, R) { const r = R / 2, a = (x - MX) / 2, b = (z - MZ) / 2; let ch = false; for (let j = Math.max(0, b - r | 0); j <= Math.min(veil.height - 1, b + r); j++) for (let i = Math.max(0, a - r | 0); i <= Math.min(veil.width - 1, a + r); i++) if ((i + .5 - a) ** 2 + (j + .5 - b) ** 2 < r * r && !seen[j * veil.width + i]) { seen[j * veil.width + i] = 1; ch = true; } if (ch) paintVeil(); }
 function drawMap() {
-  const s = mc.width / MW; mg.imageSmoothingEnabled = false; mg.drawImage(base, 0, 0, mc.width, mc.height); mg.imageSmoothingEnabled = true; mg.drawImage(veil, 0, 0, mc.width, mc.height);
+  const s = mc.width / MW; mg.clearRect(0, 0, mc.width, mc.height); mg.imageSmoothingEnabled = false; mg.drawImage(base, 0, 0, mc.width, mc.height); mg.imageSmoothingEnabled = true; mg.drawImage(veil, 0, 0, mc.width, mc.height); mg.globalCompositeOperation = 'destination-in'; mg.fillStyle = 'rgba(0,0,0,.56)'; mg.fillRect(0, 0, mc.width, mc.height); mg.globalCompositeOperation = 'source-over'; // you can see the world through it; the marks on top stay solid
+ 
   const dot = (x, z, r, c) => { mg.fillStyle = '#0b0f0c'; mg.beginPath(); mg.arc((x - MX) * s, (z - MZ) * s, r + 1.6, 0, 7); mg.fill(); mg.fillStyle = c; mg.beginPath(); mg.arc((x - MX) * s, (z - MZ) * s, r, 0, 7); mg.fill(); };
   for (const i of found) { const m = marks[i]; if (m) dot(m[0], m[1], 3.4, '#f0c45a'); }
   // the fountains shine through the dark, so there is always somewhere to go
@@ -372,6 +389,18 @@ const marks = PLACES.map(p => typeof MARK[p.n] === 'string' ? SPOTS[MARK[p.n]] :
 function setMap(v) { mapOn = v; mc.hidden = !v; if (v) drawMap(); }
 
 /* ---------- the bag ---------- */
+// The small bar at the bottom: each magic with its key and the time it has left, and what you carry.
+const bar = { m: {}, i: {}, was: '' };
+function barBuild() {
+  const M = $('bar-m'), I = $('bar-i'); M.replaceChildren(); I.replaceChildren(); bar.m = {};
+  mine().forEach(m => { const d = el('button', 'mg'), v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'), t = el('b'); v.setAttribute('viewBox', '-5 -5 10 10'); p.setAttribute('d', GLYPH[m.id]); v.append(p); d.tabIndex = -1; d.setAttribute('aria-label', m.name); d.append(v, el('kbd', '', m.key), t); d.addEventListener('pointerdown', e => { e.preventDefault(); if (play && !(fx[m.id] > 0)) cast(MAGIC.indexOf(m)); }); M.append(d); bar.m[m.id] = [d, t]; });
+  I.append(el('kbd', '', 'I')); for (const k in STUFF) { const s = el('span', 'it'), n = el('span'); s.append(pic(k, 'x'), n); s.title = STUFF[k].many; I.append(s); bar.i[k] = [s, n]; }
+}
+function barStep() {
+  const key = lore.known.join(); if (bar.was !== key) { bar.was = key; barBuild(); }
+  for (const id in bar.m) { const [d, t] = bar.m[id], on = fx[id] > 0, c = 'mg' + (on ? ' on' : can(MAGIC.find(m => m.id === id)) ? ' can' : ''), x = on ? `${Math.floor(fx[id] / 60)}:${String(Math.floor(fx[id] % 60)).padStart(2, '0')}` : ''; if (d.className !== c) d.className = c; if (t.textContent !== x) t.textContent = x; }
+  for (const k in bar.i) { const [s, n] = bar.i[k], v = String(inv[k]); if (n.textContent !== v) { n.textContent = v; s.classList.toggle('none', !inv[k]); } }
+}
 let tab = 'inv'; const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, pic = (k, c) => { const i = new Image(); i.src = ICON_URL[k]; i.alt = ''; i.className = c || 'ic'; return i; };
 function drawBag() {
   $('tab-inv').setAttribute('aria-selected', tab === 'inv'); $('tab-sec').setAttribute('aria-selected', tab === 'sec'); const b = $('bagbody'); b.textContent = '';
@@ -453,7 +482,7 @@ function finish() { P.z += (P.z > portal.z ? 1.6 : -1.6); done = true; if (NET) 
 function openRite() {
   halt('rite'); $('hud').hidden = true; $('menu').hidden = true;
   const m = NET && NET.mate(); RITE = showRite({ level: LEVEL, played, lore, items: [...items].map(i => SEC[i]).filter(q => !m || q[1] !== m.gift), duo: () => NET && NET.gate(), counts: [found.size, PLACES.length, items.size, SECRETS.length], snd,
-    give(item, id) { lore.gifts[LEVEL] = { item: item[1], icon: item[2], magic: id }; lore.known.push(id); keyMagic(); save(); }, stay: e => { RITE = null; if (NET) NET.unready(); begin(e); }, next: LEVEL < 3 ? () => travel(LEVEL + 1) : null });
+    give(item, id) { lore.gifts[LEVEL] = { item: item[1], icon: item[2], magic: id }; lore.known.push(id); keyMagic(); save(); }, stay: e => { RITE = null; if (NET) NET.unready(); begin(e); }, next: LEVEL < 4 ? () => travel(LEVEL + 1) : null });
 }
 // Going to another level: keep what is yours, remember the level, and start the page again there.
 function travel(n, fresh) { save(); const bag = JSON.stringify({ lore, inv, arm: ARM.met ? ARM.n : undefined }); wiped = true; try { if (NET) NET.moved(n); if (!SLOT) localStorage.setItem(KEY + 'level', n); localStorage.setItem(KEY + SLOT + 'bag', bag); if (fresh) localStorage.removeItem(KEY + SLOT + n); } catch (e) {} window.name = SLOT ? '' : 'stag:' + JSON.stringify({ level: n, bag }); location.reload(); }
@@ -471,7 +500,7 @@ function load(s) {
 }
 $('t-stuff').onclick = () => { for (const k in inv) inv[k] = Math.min(99, inv[k] + 12); if (LV.fountains) { ARM.met = true; ARM.n = ARM.max; } $('t-note').textContent = 'Added 12 of each ingredient' + (LV.fountains ? ', and filled your energy.' : '.'); };
 $('t-portal').onclick = () => { if (portal) { $('t-note').textContent = 'The portal is already open.'; return; } started = true; showFound(); openPortal(); $('t-note').textContent = 'Portal opened. Go back to the forest and follow the lights.'; };
-{ const to = LEVEL % 3 + 1; $('t-lev').textContent = 'Go to level ' + to; $('t-lev').onclick = () => travel(to); } $('rite-go').onclick = openRite;
+{ const to = LEVEL % 4 + 1; $('t-lev').textContent = 'Go to level ' + to; $('t-lev').onclick = () => travel(to); } $('rite-go').onclick = openRite;
 let sure = 0; $('t-reset').onclick = () => { if (Date.now() - sure > 4000) { sure = Date.now(); $('t-reset').textContent = 'Press again to erase'; setTimeout(() => { $('t-reset').textContent = 'Start level over'; }, 4000); return; } wiped = true; try { localStorage.removeItem(SAVE); } catch (e) {} location.reload(); };
 
 /* ---------- all of it, every frame ---------- */
@@ -491,12 +520,13 @@ function systems(dt) {
     h.m.G.visible = d < 48; h.g.visible = !to && started && d < 5; if (h.g.visible) { const k = .55 * Math.max(0, Math.sin(T * 1.3 + h.x * 3)) ** 10; h.g.scale.set(k + .001, k + .001, 1); }
     if (!to && play && d < bd && (!h.m.front || -dx * h.m.front[0] - dz * h.m.front[1] > .05) && (d < 1 || (dx * fxs + dz * fzs) / (Math.hypot(dx, dz) || 1) > .45)) { bd = d; aim = h; }
   }
+  if (STAR4) for (const u of STAR4.uses) { const dx = u.x - P.x, dz = u.z - P.z, d = Math.hypot(dx, dz); if (play && d < u.r && Math.abs(u.y - py) < 2.4 && u.on() && (d < 1.1 || (dx * fxs + dz * fzs) / (d || 1) > .4) && !(aim && aim.kind !== 'use' && bd < d)) { bd = d; aim = { kind: 'use', u }; } }
   if (!play) return;
   for (const m of MAGIC) if (fx[m.id] > 0) { const was = fx[m.id]; fx[m.id] -= dt; if (was > 12 && fx[m.id] <= 12 && m.id === 'fly') toast('The flight is fading. Find somewhere to stand.'); if (fx[m.id] <= 0) { fx[m.id] = 0; snd.fade(); toast(`${m.name} has ended.`); } }
   for (const s of SEALS) if (!burnt.has(s.id) && Math.hypot(P.x - s.x, P.z - s.z) < 2.6 && Math.abs(P.y + 1 - s.y) < 3) { if (fx.ember > 0) { burn(s.id); snd.burn(); toast('The seal burns away.'); if (CR) CR.opened(s.id); save(); } else tip('seal', LV.sealTip || 'The sigil is hot. Fire might answer fire.', 25); }
   if (found.size === PLACES.length && items.size === SECRETS.length && !portal && !(NET && NET.guest())) openPortal(); wispStep(dt); if (portal) { guideStep(dt); snd.heart(dt, clamp(1 - (Math.hypot(P.x - portal.x, P.z - portal.z, P.y - portal.y) - 3) / 110)); } reveal();
   if ((mapT -= dt) < 0) { mapT = .1; if (mapOn) drawMap(); } if ((saveT += dt) > 6) { saveT = 0; save(); }
-  if ((hudT -= dt) < 0) { hudT = .12; const down = P.pitch < -.55 && !P.air; $('hint').textContent = aim ? (aim.kind === 'hide' ? VERB[aim.type] : aim.kind === 'secret' ? 'Take it' : 'Take the ' + STUFF[aim.kind].one) : down ? 'Gather ' + STUFF[GROUND[surf()]].one : ''; $('hint').hidden = !aim && !down; const l = MAGIC.filter(m => fx[m.id] > 0).map(m => `${m.name} ${Math.floor(fx[m.id] / 60)}:${String(Math.floor(fx[m.id] % 60)).padStart(2, '0')}`).join('   '); if ($('fx').textContent !== l) $('fx').textContent = l; $('fx').hidden = !l; $('en').hidden = !ARM.met; $('ts').hidden = !ARM.met; $('enb').style.transform = `scaleX(${ARM.n / ARM.max})`; $('ent').textContent = Math.floor(ARM.n);
+  if ((hudT -= dt) < 0) { hudT = .12; const down = P.pitch < -.55 && !P.air; $('hint').textContent = aim ? (aim.kind === 'use' ? aim.u.verb() : aim.kind === 'hide' ? VERB[aim.type] : aim.kind === 'secret' ? 'Take it' : 'Take the ' + STUFF[aim.kind].one) : down ? 'Gather ' + STUFF[GROUND[surf()]].one : ''; $('hint').hidden = !aim && !down; barStep(); $('en').hidden = !ARM.met; $('ts').hidden = !ARM.met; $('enb').style.transform = `scaleX(${ARM.n / ARM.max})`; $('ent').textContent = Math.floor(ARM.n);
     for (const [x, z, t] of LV.signs || []) if (Math.hypot(P.x - x, P.z - z) < 2.8) tip('sign' + x, t, 90); }
 }
 /* ---------- each frame ---------- */
@@ -511,31 +541,32 @@ function struck(q) {
   const a = Math.atan2(P.x - q.x, P.z - q.z); for (let i = 0; i < 12; i++) { const x = P.x + Math.sin(a) * .11, z = P.z + Math.cos(a) * .11; if (blocked(x, z, P.y) || Math.abs(floorAt(x, z, P.y) - P.y) > .5) break; P.x = x; P.z = z; }
   hurtK = 1; snd.hurt(); const l = Math.round(ARM.lose(5)); toast(l ? `The goblin knocks ${l} energy out of you.` : 'The goblin knocks you back.');
 }
+if (LEVEL === 4) cam.far = 260, STAR4 = makeStar({ P, cam, scene, snd, LX, puffMat, toast, tip, inv, calm, blink: k => { fade = k; }, kind: () => { try { return NET ? NET.kind() : +(localStorage.getItem('the-stag-below-hero') || 0) === 1 ? 1 : 0; } catch (e) { return 0; } }, flying: () => fx.fly > 0, ember: () => fx.ember > 0, lamp: () => lamp, inside: () => inside, burst: (...a) => CR.burst(...a), save: () => save(), hands: v => ARM.hands(v), emit: id => { ev.add(id); LV.event(id, false, ''); save(); } });
 // Fire licks round a sigil that is a door, so that you can tell it from the ones that are only marks.
 const doorF = SEALS.flatMap(s => { const w = s.box.x1 - s.box.x0 > s.box.z1 - s.box.z0, r = 1.55; return Array.from({ length: 9 }, (_, i) => { const a = i * .698, f = new THREE.Sprite(flameM), h = Math.cos(a) * r, side = LIGHTS.find(l => l.seal === s.id); f.position.set(w ? s.x + h : lerp(s.x, side.x, .28), s.y + Math.sin(a) * r, w ? lerp(s.z, side.z, .28) : s.z + h); f.renderOrder = 7; scene.add(f); return { f, id: s.id, i }; }); });
 const put = (u, a) => u.value.set(a[0], a[1], a[2]);
 function update(dt) {
   T += dt; U.uTime.value = T;
-  if (play) { walk(dt); played += dt; PLACES.forEach((p, i) => { if (!found.has(i) && p.t(P)) { found.add(i); say(p.n); snd.found(); save(); if (CR) CR.found(p.n); } }); }
-  systems(dt); if (CR) CR.step(dt, play); ARM.step(dt, play); if (VG) VG.step(dt, play); if (NET) NET.step(dt, T); hurtK = Math.max(0, hurtK - dt * 1.8); postU.hurt.value = hurtK;
+  const held = STAR4 && STAR4.cine(); if (play) { if (!held) walk(dt); played += dt; PLACES.forEach((p, i) => { if (!found.has(i) && p.t(P)) { found.add(i); say(p.n); snd.found(); save(); if (CR) CR.found(p.n); } }); }
+  systems(dt); if (CR) CR.step(dt, play && !held); ARM.step(dt, play && !held); if (VG) VG.step(dt, play); if (NET) NET.step(dt, T); if (STAR4) STAR4.step(dt, T, play); hurtK = Math.max(0, hurtK - dt * 1.8); postU.hurt.value = hurtK;
   doorF.forEach(q => { q.f.visible = !burnt.has(q.id); const k = .78 + .3 * Math.sin(T * 9 + q.i * 2.3) * Math.sin(T * 5.3 + q.i); q.f.scale.set(k * .9, k * 1.7, 1); });
   fade = Math.max(0, fade - dt * .6); postU.dark.value = fade;
   const m = MOODS[mood], k = 1 - Math.exp(-dt * 1.6);
   for (const n of ['fog', 'top', 'amb', 'sun', 'shaft']) for (let i = 0; i < 3; i++) cur[n][i] += (m[n][i] - cur[n][i]) * k; cur.far += (m.far - cur.far) * k; cur.moon += (m.moon - cur.moon) * k; const owl = fx.owl > 0 ? 1 : 0; owlK += (owl - owlK) * k;
-  const acid = CR ? CR.storm() * (1 - inside) : 0, sour = (a, b) => a.map((v, i) => lerp(v, b[i], acid * (fx.fly > 0 ? .2 : .4)) * 1); put(U.uFogOut, sour(cur.fog, [.10, .15, .05])); put(U.uAmb, cur.amb.map(v => v * (1 + owlK * .9))); put(U.uSun, cur.sun); put(skyU.uTop, sour(cur.top, [.05, .09, .03])); { const a = LV.ambIn || [.17, .2, .19]; U.uAmbIn.value.set(...a.map(v => v * (1 + owlK * 1.8))); } skyU.uMoon.value = cur.moon; U.uFar.value = cur.far * (1 + owlK);
+  const acid = CR ? CR.storm() * (1 - inside) : 0, sour = (a, b) => a.map((v, i) => lerp(v, b[i], acid * (fx.fly > 0 ? .2 : .4)) * 1); put(U.uFogOut, sour(cur.fog, [.10, .15, .05])); put(U.uAmb, cur.amb.map(v => v * (1 + owlK * .9))); put(U.uSun, cur.sun); put(skyU.uTop, sour(cur.top, [.05, .09, .03])); { const a = LV.ambIn || [.17, .2, .19]; U.uAmbIn.value.set(...a.map(v => v * (1 + owlK * 1.8))); } skyU.uMoon.value = cur.moon; U.uFar.value = cur.far * (1 + owlK); if (STAR4) STAR4.sky(skyU);
   inside += (LV.inside(P) - inside) * Math.min(1, dt * 4);
   // camera
   if (started) {
     P.eye += (P.y - P.eye) * Math.min(1, dt * (P.air ? 40 : 11));
     const b = calm ? 0 : Math.sin(bob * 2.17) * .045; cam.position.set(P.x + Math.cos(P.yaw) * (calm ? 0 : Math.sin(bob * 1.08) * .03), P.eye + 1.62 + b, P.z - Math.sin(P.yaw) * (calm ? 0 : Math.sin(bob * 1.08) * .03)); cam.rotation.set(P.pitch, P.yaw, 0);
   } else { const a = calm ? 0 : Math.sin(T * .1) * .07; cam.position.set(...LV.cam.slice(0, 3)); cam.rotation.set(LV.cam[3], LV.cam[4] + a, 0); }
-  sky.position.copy(cam.position);
+  if (STAR4 && started) STAR4.camera(dt); sky.position.copy(cam.position);
   // lights: lantern, shaft, pool glow, candles
   const L = (i, x, y, z, r, c, g) => { U.uLP.value[i].set(x, y, z, r); U.uLC.value[i].set(c[0] * g, c[1] * g, c[2] * g); };
   const fl = .92 + .08 * Math.sin(T * 11) * Math.sin(T * 7.3);
   L(0, cam.position.x + Math.cos(P.yaw) * .3, cam.position.y - .35, cam.position.z - Math.sin(P.yaw) * .3, 14, LV.lampC || [1.05, .72, .36], lamp && started ? 1.15 * fl : 0);
   for (const q of LX) { q.d = Math.hypot(q.x - cam.position.x, q.y - cam.position.y, q.z - cam.position.z) - q.r - (q.live ? 12 : 0); if (q.seal !== undefined && burnt.has(q.seal)) q.d = 999; } LX.sort((a, b) => a.d - b.d);
-  for (let i = 1; i < NL; i++) { const q = LX[i - 1]; L(i, q.x, q.y, q.z, q.r, q.live ? cur.shaft : q.c, q.live ? q.g : q.g * fl); }
+  const near = STAR4 ? STAR4.lights(LX) : LX; for (let i = 1; i < NL; i++) { const q = near[i - 1]; L(i, q.x, q.y, q.z, q.r, q.live ? cur.shaft : q.c, q.live ? q.g : q.g * fl); }
   shaft.material.uniforms.c.value.set(...cur.shaft); rays.forEach(c => c.set(...cur.shaft).multiplyScalar(mood === 2 ? .3 : .55));
   mistM.color.setRGB(...cur.fog.map(v => v * 1.15)); mistM.opacity = .2 * (1 - inside); mist.forEach(s => { s.position.x = s.userData.x + Math.sin(T * .06 + s.userData.a) * 5; });
   flames.forEach((s, i) => { const f = .3 + .06 * Math.sin(T * 13 + i * 2) * Math.sin(T * 8.1 + i); s.scale.set(f * .8 * s.userData.k, f * 1.3 * s.userData.k, 1); });
@@ -553,11 +584,11 @@ function update(dt) {
     else { c.m.visible = t < 14; const y = c.a * .3; c.m.position.set(c.h[0] + Math.sin(y) * t * 5, c.h[1] + t * 3.2, c.h[2] - 1 - Math.cos(y) * t * 3); c.m.rotation.set(-.3, Math.PI - y, 0); const w = Math.sin(t * 17 + c.a) * .5; for (const [i, s] of [[4, -1], [8, 1]]) { a.setX(i, s * .62); a.setY(i, .06 + w); } } a.needsUpdate = true; }
   snd.tick(dt);
 }
-function draw() { renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.render(postS, postC); }
+function draw() { if (STAR4 && started) STAR4.reflect(renderer); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.render(postS, postC); }
 function frame(t) { if (window.GAME.hold) return; requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (play || !started) update(dt); draw(); }
 
 /* ---------- start ---------- */
-window.GAME = { scene, ev, net: () => NET, rite: () => RITE, LV, lore, MAGIC, openRite, travel, arms: () => ARM, vigil: () => VG, creatures: () => CR, wayBlue: () => way2, hides, snd, state, stroll, getAim: () => aim, toPath, pickPortal, items, inv, fx, burnt, cast, take, openPortal, nav, navAt, setMap, openBag, closeBag, burn, picks, regrid, portal: () => portal, PLACES, P, cam, update, draw, blocked, floorAt, walk, keys, found, renderer, setMood: i => { setMood(i, true); Object.assign(cur, JSON.parse(JSON.stringify((({ fog, top, amb, sun, shaft, far, moon }) => ({ fog, top, amb, sun, shaft, far, moon }))(MOODS[i])))); }, lamp: v => { lamp = v; }, begin, hold: false };
+window.GAME = { star: () => STAR4, ends: () => aim && aim.u, scene, ev, net: () => NET, rite: () => RITE, LV, lore, MAGIC, openRite, travel, arms: () => ARM, vigil: () => VG, creatures: () => CR, wayBlue: () => way2, hides, snd, state, stroll, getAim: () => aim, toPath, pickPortal, items, inv, fx, burnt, cast, take, openPortal, nav, navAt, setMap, openBag, closeBag, burn, picks, regrid, portal: () => portal, PLACES, P, cam, update, draw, blocked, floorAt, walk, keys, found, renderer, setMood: i => { setMood(i, true); Object.assign(cur, JSON.parse(JSON.stringify((({ fog, top, amb, sun, shaft, far, moon }) => ({ fog, top, amb, sun, shaft, far, moon }))(MOODS[i])))); }, lamp: v => { lamp = v; }, begin, hold: false };
 // Two players (net.js): what the other one can do to this world, and what they need to know of it.
 function duo(fresh) {
   NET = makeNet({ P, cam, scene, snd, LX, toast, level: LEVEL, slot: SLOT, fresh, begin, sets: { loc: found, items, burnt, ev }, playing: () => play, begun: () => started, portal: () => portal && { x: portal.x, y: portal.y, z: portal.z }, gift: () => lore.gifts[LEVEL] ? lore.gifts[LEVEL].item : '',
@@ -569,7 +600,7 @@ function duo(fresh) {
     setPortal(p, force) { if (portal) { if (force && Math.hypot(p.x - portal.x, p.z - portal.z) > 1) { portal = p; save(); location.reload(); } return; } started = true; openPortal(p); },
     pose: () => ({ x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, play, fly: fx.fly > 0, air: P.air, lamp, begun: started, done, share: CR && CR.share() }),
     shot: (a, b) => { ARM.show(a, b); if (Math.hypot(P.x - a[0], P.z - a[2]) < 25) snd.bolt(); }, hit: i => { if (CR && CR.gobs[i]) CR.hurt(CR.gobs[i]); }, rain: () => CR && CR.startStorm(), wake: () => VG && VG.wake(), mateStep: (dt, m) => CR && CR.mate(dt, m), reveal: revealMate,
-    lit: g => g.traverse(o => { o.frustumCulled = false; }), myHero() {}, go(code) { save(); if (!SLOT) try { const b = KEY + 'with-' + code + '-bag'; if (!localStorage.getItem(b)) localStorage.setItem(b, JSON.stringify({ lore: { known: lore.known, gifts: {} }, inv, arm: ARM.met ? ARM.n : undefined })); } catch (e) {} wiped = true; location.reload(); }, home() { save(); wiped = true; window.name = ''; location.reload(); },
+    lit: g => g.traverse(o => { o.frustumCulled = false; }), myHero() { if (STAR4) STAR4.dress(); }, go(code) { save(); if (!SLOT) try { const b = KEY + 'with-' + code + '-bag'; if (!localStorage.getItem(b)) localStorage.setItem(b, JSON.stringify({ lore: { known: lore.known, gifts: {} }, inv, arm: ARM.met ? ARM.n : undefined })); } catch (e) {} wiped = true; location.reload(); }, home() { save(); wiped = true; window.name = ''; location.reload(); },
     goTo(x, y, z) { for (const [a, b] of [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2], [0, 0]]) { const f = floorAt(x + a, z + b, y + .3); if (f > -20 && Math.abs(f - y) < 1.2 && !blocked(x + a, z + b, f, 1)) { P.x = x + a; P.z = z + b; P.y = P.eye = f; P.vy = 0; P.air = false; P.yaw = Math.atan2(a, b); fade = .8; return true; } } toast('There is no room to stand there. Try again in a moment.'); return false; },
     changed() { if (NET && NET.both() && RITE) { RITE.leave(); RITE = null; } else if (RITE && !$('rite').hidden) RITE.draw(); if (NET) NET.paint(); }, leaveOn() { travel(LEVEL + 1); } });
   // portraits for the two heroes

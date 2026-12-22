@@ -1,6 +1,6 @@
 // caves.js: land made of cliffs and caves, shared by level 2 and later. A level fills in OPEN, CAVES, MOUTHS and WAYS, then calls layGround() and buildGround().
 // OPEN and CAVES are capsules from (ax, az) to (bx, bz) with a radius and a floor height at each end; caves add a ceiling height. MOUTHS join the two: a gate facing south at x, z.
-let OPEN = [], CAVES = [], MOUTHS = [], WAYS = [], CAVE_Z = 13.5; // no cave reaches further south than CAVE_Z
+let OPEN = [], CAVES = [], MOUTHS = [], WAYS = [], CAVE_Z = 13.5, WALL = 23; // no cave reaches further south than CAVE_Z
 let dig = (x, z, f) => f, hot = () => false;                    // a level can carve its cave floors, and say where lava runs
 const VIOLET = [.95, .3, 1.35], EMBER = [1.5, .47, .13], RED = [1.4, .22, .12], TEAL = [.2, .95, 1], MOONBLUE = [.3, .55, 1.35];
 const seg2 = (s, x, z) => { const L = (s[2] - s[0]) ** 2 + (s[3] - s[1]) ** 2, t = L ? clamp(((x - s[0]) * (s[2] - s[0]) + (z - s[1]) * (s[3] - s[1])) / L) : 0; return [Math.hypot(x - lerp(s[0], s[2], t), z - lerp(s[1], s[3], t)) - s[4], t]; };
@@ -28,7 +28,7 @@ skyAt = (z, x) => gateAt(x, z) ? .35 : cave(x, z)[0] < .6 ? 0 : 1;
 
 function rawH(x, z) {
   const [e, f] = field(OPEN, x, z), d = e + wob(x, z, 41) * 1.1; let h = f + (noise(x * .22, z * .22, 42) - .4) * .55 * clamp(-d / 3);
-  if (d > 0) h = f + smooth(d / 5.5) * (23 + noise(x * .12, z * .12, 43) * 5) + noise(x * .5, z * .5, 44) * Math.min(d, 3) * .6;
+  if (d > 0) h = f + smooth(d / 5.5) * (WALL + noise(x * .12, z * .12, 43) * 5) + noise(x * .5, z * .5, 44) * Math.min(d, 3) * .6;
   for (const [mx, mz] of MOUTHS) { if (Math.abs(x - mx) < 10 && z <= mz - 1.9 && z > mz - 18) h = Math.max(h, 17); else if (Math.abs(x - mx) < 3.5 && z > mz - 1 && z < mz + 3) h = lerp(h, f, .9); }
   return h;
 }
