@@ -123,14 +123,22 @@ img{image-rendering:pixelated}#toast img{width:30px;height:30px}
 <div id="page" hidden role="dialog" aria-label="A page"><div class="sheet"><p id="page-text"></p></div><button id="page-go">Turn the page</button></div>
 <div id="rite" hidden role="dialog" aria-label="The magic map"></div>
 <div id="touch"><div id="stick"><div id="nub"></div></div><div id="tb"><button id="ts" hidden>Shoot</button><button id="te">Take</button><button id="tl">Lantern</button><button id="tj">Jump</button></div><div id="tp"><button id="tm">Map</button> <button id="ti">Bag</button> <button id="tpp">Pause</button></div></div>
-<script src="menu-song.js"></script>
+<script>
+// Every update carries a new number (stamp.sh), and every file is asked for by it, so a browser never mixes old files with new ones.
+const VERSION = '261222233045', FRESH = /\.github\.io$/.test(location.hostname) ? '?v=' + VERSION : '';
+if (FRESH) fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { // an old copy of this page: fetch the new one, once, unless someone is already walking
+  t = t.trim(); if (!t || t === VERSION || sessionStorage.getItem('the-stag-below-asked') === t || document.getElementById('menu').hidden) return;
+  sessionStorage.setItem('the-stag-below-asked', t); return fetch(location.href, { cache: 'reload' }).then(() => { if (!document.getElementById('menu').hidden) location.reload(); });
+}).catch(() => {});
+document.write('<script src="menu-song.js' + FRESH + '"><\/script>');
+</script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 { // Which level? Remembered in this browser. Only that level's files are loaded.
   let n = 1; try { n = +localStorage.getItem('the-stag-below-level') || 1; } catch (e) {} if (/^stag:/.test(window.name)) try { n = JSON.parse(window.name.slice(5)).level || n; } catch (e) {}
   try { window.DUO = JSON.parse(sessionStorage.getItem('the-stag-below-duo')); } catch (e) {} if (window.DUO && window.DUO.role === 'guest') n = +window.DUO.level || n; // a guest is where the host is
   const files = n >= 2 ? ['core', 'items', 'hides', 'caves', 'arms', 'vigil', 'level' + n, ...(n === 3 ? ['deep'] : []), 'creature-data', 'creatures2', 'creatures', 'rite', 'heroes', 'hero-data', 'moves', 'heroes2', 'net', ...(n > 2 ? ['witches'] : []), ...(n === 4 ? ['star'] : []), 'tale-text', 'hand', 'signs', 'tale', 'menu-stag', 'menu-scene', 'game'] : ['core', 'world', 'places', 'plants', 'items', 'hides', 'level1', 'arms', 'rite', 'heroes', 'hero-data', 'moves', 'heroes2', 'net', 'witches', 'escape', 'tale-text', 'hand', 'deer', 'signs', 'tale', 'menu-stag', 'menu-scene', 'game'];
-  for (const f of files) { const s = document.createElement('script'); s.src = f + '.js'; s.async = false; document.body.append(s); }
+  for (const f of files) { const s = document.createElement('script'); s.src = f + '.js' + FRESH; s.async = false; document.body.append(s); }
 }
 </script>
 </body>
