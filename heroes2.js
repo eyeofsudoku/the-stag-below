@@ -24,10 +24,10 @@ function makeHeroNew(kind){
  // turns something held in a hand upright, whatever the arm does
  plumb(g,low=o.loR,up=o.upR){g.quaternion.copy(hip.quaternion).multiply(chest.quaternion).multiply(up.quaternion).multiply(low.quaternion).invert();},
  // Everything here is recorded movement (moves.js): standing, a walk, a jog and a sprint that run into each other with the speed, a leap and a landing. Only flying, the lantern arm and aiming are set by hand.
- pose(dt,T,{spd=0,air=false,fly=false,pitch=0,lamp=false,point=0}){
+ pose(dt,T,{spd=0,air=false,fly=false,pitch=0,lamp=false,point=0,foot=false}){
   const e=1-Math.exp(-dt*9),t=Math.sin,run=clamp((spd-3.4)/2.2);S.k+=((fly||air?0:clamp(spd/.7))-S.k)*e;S.fly+=((fly?1:0)-S.fly)*e;S.air+=((air&&!fly?1:0)-S.air)*(1-Math.exp(-dt*13));
   if(air&&!fly)S.airT+=dt;else{if(S.airT>.3)S.land=0;S.airT=0;}S.land+=dt;
-  const j=clamp((spd-1.4)/1.4),r=clamp((spd-3.3)/2),far=spd<2.8?lerp(1.32,2.23,j):lerp(2.23,4.55,r);S.walk+=spd*dt/(far*(1+clamp((spd-5.6)/5)*.45)*(J.hip[1]/.91));const w=S.walk,k=S.k,br=t(T*1.9),W=w*6.2832,m=lerp(lerp(1,1.12,j),1+clamp((spd-5.6)/5)*.15,r);
+  const j=foot?clamp((spd-3.4)/.7):clamp((spd-1.4)/1.4),r=foot?clamp((spd-4.1)/1.2):clamp((spd-3.3)/2),far=foot?lerp(Math.max(1.32,Math.min(spd,3.6)*1.13),4.55,r):spd<2.8?lerp(1.32,2.23,j):lerp(2.23,4.55,r);S.walk+=spd*dt/(far*(1+clamp((spd-5.6)/5)*.45)*(J.hip[1]/.91));const w=S.walk,k=S.k,br=t(T*1.9),W=w*6.2832,m=lerp(lerp(1,1.12,j),1+clamp((spd-5.6)/5)*.15,r);
   S.shift(MOVES.put(o,r>0?'jog':'walk',w,{amp:m}));if(r>0)S.shift(MOVES.put(o,'sprint',w,{mix:r,amp:m}),r);else if(j>0)S.shift(MOVES.put(o,'jog',w,{mix:j}),j);
   if(k<1)S.shift(MOVES.put(o,'stand',T/6,{mix:1-k}),1-k);
   if(S.air>.002){MOVES.put(o,'fall',T/2.5,{mix:S.air});S.shift([0,0,0],S.air);}

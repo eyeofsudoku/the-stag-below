@@ -147,7 +147,7 @@ function walk(dt) {
     if (P.y < -20) { [P.x, P.z] = LV.start; P.y = groundH(P.x, P.z); }
   }
   const moved = Math.hypot(P.x - ox, P.z - oz);
-  if (!P.air) { bob += moved; if (bob - stepAt > (v > 4 ? 1.9 : 1.45)) { stepAt = bob; snd.step(surf(), v > 4 ? 1.2 : .8); } }
+  if (!P.air) { bob += moved; if (bob - stepAt > (v > 4 ? 1.9 : 1.72)) { stepAt = bob; snd.step(surf(), v > 4 ? 1.2 : .8); } }
 }
 const surf = () => P.y < waterY(P.x, P.z) - .05 ? 'water' : LV.surf(P);
 
@@ -163,7 +163,7 @@ const snd = (() => {
     nb = A.createBuffer(1, A.sampleRate * 3, A.sampleRate); { const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     const ir = A.createBuffer(2, A.sampleRate * 3.2, A.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; }
     const cv = A.createConvolver(); cv.buffer = ir; wet = A.createGain(); wet.connect(cv).connect(out);
-    S.loadClips();
+    S.loadClips(); S.loadSong();
     [wind, windG] = loop('lowpass', 380, .6); [brook, brookG] = loop('bandpass', 1150, .7); [cave, caveG] = loop('lowpass', 95, 2);
   };
   S.vol = v => { vol = v; if (out) out.gain.setTargetAtTime(v, A.currentTime, .05); };
@@ -243,7 +243,14 @@ const snd = (() => {
   let tune = true, tuneAt = 14, tuneN = 0; S.music = v => { if (v !== undefined) tune = v; return tune; };
   const bow = (bus, f, t, d, g) => { const o = A.createOscillator(), p = A.createOscillator(), v = A.createOscillator(), vg = A.createGain(), q = A.createBiquadFilter(), e = A.createGain(); o.type = p.type = 'sawtooth'; o.frequency.value = f; p.frequency.value = f * 1.004; v.frequency.value = 5; vg.gain.value = f * .005; v.connect(vg); vg.connect(o.frequency); vg.connect(p.frequency); q.type = 'lowpass'; q.frequency.value = f * 3.2; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + d * .35); e.gain.linearRampToValueAtTime(g * .7, t + d * .8); e.gain.linearRampToValueAtTime(0, t + d * 1.12); o.connect(q); p.connect(q); q.connect(e).connect(bus); for (const x of [o, p, v]) { x.start(t); x.stop(t + d * 1.2); } };
   const pluck = (bus, f, t, d, g) => { for (const [m, k, y] of [[1, 1, 'triangle'], [2, .3, 'sine'], [3.01, .12, 'sine']]) { const o = A.createOscillator(), e = A.createGain(); o.type = y; o.frequency.value = f * m; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g * k, t + .012); e.gain.exponentialRampToValueAtTime(.0001, t + d / Math.sqrt(m)); o.connect(e).connect(bus); o.start(t); o.stop(t + d + .05); } };
-  S.tune = lev => { if (!A) return 0; const b = A.createGain(), d = A.createGain(), w = A.createGain(), t = A.currentTime + .1, v = tuneN++ % 3; b.connect(d).connect(dry); b.connect(w).connect(wet); const line = v === 0 ? DIES : v === 1 ? [...DIES, ...SOLVET] : [...DIES.slice(0, 4), [1, 2.4, 'o'], ...DIES.slice(4)], beat = [0, .78, 1.02, 1.1, 1.24][lev], hz = s => 146.83 * 2 ** (s / 12), len = line.reduce((a, q) => a + q[1], 0) * beat; let at = t; b.gain.value = 1;
+  // Every other melody is the small tune of the music box, recorded once for each of the first four levels (tune1.mp3 to tune4.mp3). In the third it is sung, so its words are written on the screen: [from, to, words, meaning].
+  const SUNG = { 3: [0, 17.5].flatMap(o => [['Voca me', 'call me'], ['sub silvam', 'beneath the forest'], ['in noctem', 'into the night'], ['Amen', '']].map(([a, b], i) => [o + .3 + i * 4, o + 4.2 + i * 4, a, b])) };
+  let rec = null, song = null; S.loadSong = async () => { if (rec || LV.n > 4) return; try { const r = await fetch(`tune${LV.n}.mp3` + FRESH); if (r.ok) rec = await A.decodeAudioData(await r.arrayBuffer()); } catch (e) {} }; // without the file, only the other melodies play
+  const words = w => { const p = $('choir'); if (w) { p.firstChild.textContent = w[2]; p.lastChild.textContent = w[3]; } p.classList.toggle('on', !!w); };
+  const songOut = () => { if (!song) return; const { s, e } = song, t = A.currentTime; song = null; words(null); e.gain.setTargetAtTime(0, t, .4); s.stop(t + 2.5); };
+  const singSmall = () => { const s = A.createBufferSource(), e = A.createGain(), t = A.currentTime + .1, me = song = { s, e }, W = SUNG[LV.n] || []; let now = null; s.buffer = rec; s.connect(e).connect(dry); s.start(t); s.onended = () => { if (song === me) { song = null; words(null); } };
+    const step = () => { if (song !== me) return; if (!tune || vb || (VG && VG.gaze())) return songOut(); const p = A.currentTime - t - (A.outputLatency || 0), w = W.find(q => p >= q[0] && p < q[1]) || null; if (w !== now) words(now = w); requestAnimationFrame(step); }; step(); return rec.duration; };
+  S.tune = lev => { if (!A) return 0; if (rec && tuneN % 2 === 0) { tuneN++; return singSmall(); } const b = A.createGain(), d = A.createGain(), w = A.createGain(), t = A.currentTime + .1, v = tuneN++ % 3; b.connect(d).connect(dry); b.connect(w).connect(wet); const line = v === 0 ? DIES : v === 1 ? [...DIES, ...SOLVET] : [...DIES.slice(0, 4), [1, 2.4, 'o'], ...DIES.slice(4)], beat = [0, .78, 1.02, 1.1, 1.24][lev], hz = s => 146.83 * 2 ** (s / 12), len = line.reduce((a, q) => a + q[1], 0) * beat; let at = t; b.gain.value = 1;
     if (lev === 1) { d.gain.value = .6; w.gain.value = .9; line.forEach(([s, n], i) => { pluck(b, hz(s + 12), at, 2.6, .085); if (i % 4 === 0) pluck(b, hz([-12, -5, -9, -12][i / 4 % 4]), at, 3.4, .07); if (i % 4 === 2) pluck(b, hz(s + 19), at + beat * .5, 2, .025); at += n * beat; }); }
     else if (lev === 2) { d.gain.value = .5; w.gain.value = 1; line.forEach(([s, n], i) => { bow(b, hz(s - 12), at, n * beat, .1); if (i % 4 === 3) pluck(b, hz(s + 13), at + .5, 3, .03); at += n * beat; }); bow(b, hz(-24), t, len * .5, .08); bow(b, hz(-23), t + len * .5, len * .5, .07); }
     else if (lev === 4) { d.gain.value = .5; w.gain.value = 1.2; line.forEach(([s, n], i) => { bow(b, hz(s - 24), at, n * beat, .11); if (i % 2) pluck(b, hz(s - 12), at, 3, .05); if (i % 4 === 0) bell(at, hz(-12), .05); at += n * beat; }); choir(b, t + len * .3, [[-12, len * .4, 'u'], [-11, len * .3, 'o']], 4, .16); }
@@ -318,6 +325,9 @@ const snd = (() => {
       if (mood === 2) { const f = 370 + Math.random() * 40; tone(f, t, .45, .05, 'sine', .93, .8); tone(f, t + .75, .16, .035, 'sine', 1, .8); tone(f, t + .98, .8, .05, 'sine', .88, .8); next += 7; }
       else { const f = 2100 + Math.random() * 1700, n = 2 + (Math.random() * 5 | 0), up = .75 + Math.random() * .6; for (let i = 0; i < n; i++) tone(f * (1 + (i % 2) * .12), t + i * .15, .1, .014, 'sine', up, .7); } }
     if ((drip -= dt) < 0 && inside > .5) { drip = .8 + Math.random() * 3.5; tone(900 + Math.random() * 700, t, .09, .07, 'sine', 1.6, 1.2); } };
+  // Whatever else sings, screams or plays the small tune comes first: the recorded one fades. The companion waits with its humming until it is over.
+  for (const k of ['hushTune', 'dies', 'wail', 'box']) { const f = S[k]; S[k] = (...a) => { songOut(); if (k === 'box') tuneAt = Math.max(tuneAt, 12); return f(...a); }; }
+  const hum = S.hum; S.hum = (...a) => song ? 2 : hum(...a);
   return S;
 })();
 
@@ -346,7 +356,7 @@ const up = e => { if (drag && drag.id === e.pointerId && drag.t && e.pointerType
   if (stick.id === e.pointerId) { stick.id = null; stick.x = stick.y = 0; $('nub').style.transform = ''; } if (drag && drag.id === e.pointerId) drag = null; };
 addEventListener('pointerup', up); addEventListener('pointercancel', up);
 function lock() { try { const r = canvas.requestPointerLock && canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
-function begin(e) { touch = !!e && (e.pointerType === 'touch' || (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-hover:hover)').matches)); play = true; mode = 'play'; if (!started) { started = true; fade = 1; tip('start', touch ? 'Things are hidden here. Look for loose stones, urns, leaf piles and hollow logs, and tap Take.' : 'Things are hidden here. Look for loose stones, urns, leaf piles and hollow logs.', 0); } $('menu').hidden = true; $('bag').hidden = $('rite').hidden = true; $('hud').hidden = false; $('touch').style.display = touch ? 'block' : 'none'; document.body.classList.toggle('t', touch); snd.start(); snd.hush(false); canvas.focus(); recipeTip(); if (!touch) lock(); }
+function begin(e) { touch = !!e && (e.pointerType === 'touch' || (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-hover:hover)').matches)); play = true; mode = 'play'; if (MENU) fade = 1; if (!started) { started = true; fade = 1; tip('start', touch ? 'Things are hidden here. Look for loose stones, urns, leaf piles and hollow logs, and tap Take.' : 'Things are hidden here. Look for loose stones, urns, leaf piles and hollow logs.', 0); } $('menu').hidden = true; $('bag').hidden = $('rite').hidden = true; $('hud').hidden = false; $('touch').style.display = touch ? 'block' : 'none'; document.body.classList.toggle('t', touch); snd.start(); snd.hush(false); canvas.focus(); recipeTip(); if (!touch) lock(); }
 function halt(m) { play = false; mode = m; ARM.firing = false; for (const k in keys) keys[k] = false; stick.x = stick.y = 0; stick.id = drag = null; if (document.pointerLockElement) document.exitPointerLock(); $('touch').style.display = 'none'; save(); }
 function pause() { play = false; mode = 'menu'; save(); ARM.firing = false; for (const k in keys) keys[k] = false; stick.x = stick.y = 0; stick.id = drag = null; if (document.pointerLockElement) document.exitPointerLock(); $('menu').hidden = false; $('hud').hidden = true; $('touch').style.display = 'none'; $('go').textContent = 'Keep walking'; showFound(); snd.hush(true); $('go').focus(); }
 $('go').addEventListener('click', begin); $('unstick').addEventListener('click', e => { toPath(); begin(e); }); $('tpp').addEventListener('click', pause); $('tl').addEventListener('click', () => { lamp = !lamp; }); for (const [n, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) $('tj').addEventListener(n, () => { keys.Space = v; }); $('te').addEventListener('click', () => take()); for (const [n, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) $('ts').addEventListener(n, () => { ARM.firing = v; }); $('ti').addEventListener('click', () => openBag()); $('tm').addEventListener('click', () => setMap(!mapOn));
@@ -636,7 +646,7 @@ function update(dt) {
   snd.tick(dt);
 }
 let MENU = null; try { if (typeof makeMenuScene === 'function') MENU = makeMenuScene({ renderer, calm }); } catch (e) { console.warn('menu picture', e); } // the picture behind the menu (menu-scene.js), until the player walks in, also when a saved game waits
-function draw() { if (MENU && play) { MENU.drop(); MENU = null; fade = postU.dark.value = 1; } if (MENU) { MENU.draw(rt, cam.aspect); renderer.render(postS, postC); return; } SG.shadows(renderer); if (STAR4 && started) STAR4.reflect(renderer); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.render(postS, postC); }
+function draw() { if (MENU && play) { MENU.drop(); MENU = null; } if (MENU) { MENU.draw(rt, cam.aspect); renderer.render(postS, postC); return; } SG.shadows(renderer); if (STAR4 && started) STAR4.reflect(renderer); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.render(postS, postC); }
 function frame(t) { if (window.GAME.hold) return; requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (play || !started) update(dt); if (MENU && !play) { if (started) postU.dark.value = fade = Math.max(0, fade - dt * .6); MENU.step(dt); } draw(); }
 
 /* ---------- start ---------- */
