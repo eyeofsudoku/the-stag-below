@@ -1,0 +1,43 @@
+// arms.js: the blue energy. Fountains fill it, it floats by your right hand, and its bolts find the nearest goblin by themselves.
+function makeArms(C) {
+  const { P, cam, scene, snd, LX, puffMat, CR } = C, MAX = 24, A = { n: 0, firing: false, met: false }, blue = puffMat(0x3aa8ff, .95, 1), pale = puffMat(0xd8f4ff, 1, 1), deep = puffMat(0x1f5cff, .6, 1);
+  const spr = (m, o = 8) => { const s = new THREE.Sprite(m); s.visible = false; s.renderOrder = o; scene.add(s); return s; };
+  const hand = [spr(deep, 10), spr(blue, 10), spr(pale, 10)]; hand.forEach(s => { s.material = s.material.clone(); s.material.depthTest = false; }); const orbit = [0, 1, 2].map(() => { const s = spr(blue, 10); s.material = s.material.clone(); s.material.depthTest = false; return s; });
+  const bolts = Array.from({ length: 5 }, () => ({ s: spr(blue), c: spr(pale), t: 0, tr: Array.from({ length: 5 }, () => spr(deep)), h: [] })), light = { x: 0, y: -99, z: 0, r: 9, c: [.25, .7, 1.5], g: 0 }, glow = { x: 0, y: -99, z: 0, r: 5, c: [.2, .55, 1.3], g: .5 }; LX.push(light, glow);
+  // Fountains: motes that rise and fall back.
+  const F = LV.fountains || [], N = 46, gp = new Float32Array(F.length * N * 3), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(gp, 3)); const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, color: 0x58bcff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); pts.frustumCulled = false; pts.renderOrder = 6; scene.add(pts);
+  const halos = F.map(([x, y, z]) => { const s = spr(deep, 6); s.position.set(x, y + 1.7, z); s.scale.set(5, 5, 1); s.visible = true; return s; });
+  let T = 0, wait = 0, fill = 0, kick = 0;
+  const dir = () => [-Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch)], right = () => [Math.cos(P.yaw), 0, -Math.sin(P.yaw)];
+  const palm = () => { const d = dir(), r = right(), c = cam.position; return [c.x + d[0] * .75 + r[0] * .34, c.y + d[1] * .75 - .27 + Math.sin(T * 2) * .012 + kick * .08, c.z + d[2] * .75 + r[2] * .34]; };
+  // Is there open air between here and there?
+  const clear = (a, q) => { const n = Math.ceil(Math.hypot(q.x - a[0], q.z - a[2]) / .5); for (let i = 1; i < n; i++) { const k = i / n, x = lerp(a[0], q.x, k), z = lerp(a[2], q.z, k), y = lerp(a[1] - .7, q.y + .2, k); if (C.wall(x, y, z)) return false; } return true; };
+  const target = () => { let b = null, bd = 27; if (CR) for (const g of CR.targets()) { if (!g.on || g.aimed >= g.hp) continue; const d = g.G.position.distanceTo(cam.position); if (d < bd && clear([cam.position.x, cam.position.y, cam.position.z], g.G.position)) { bd = d; b = g; } } return b; };
+  function shoot() {
+    if (wait > 0) return; if (A.n < 1) { wait = .5; C.tip('dry', F.length ? 'Your energy is spent. Find a blue fountain.' : 'No energy left. Blue fountains fill it.', 6); snd.dry(); return; } const b = bolts.find(q => q.t <= 0); if (!b) return;
+    const g = target(), a = palm(), d = dir(); if (g) A.n--; wait = .32; kick = 1; b.g = g; if (g) { g.aimed = (g.aimed || 0) + 1; C.shot(g.G.position); } b.p = a; b.v = d.map((v, i) => v * 13 + (i === 1 ? 1.5 : 0)); b.t = g ? 3 : .9; b.h = []; snd.bolt(); if (!g && !(CR && CR.targets().some(q => q.on))) C.tip('noaim', 'No goblin in sight. The bolt finds its own target when there is one.', 60);
+  }
+  const drop = b => { b.t = 0; b.to = null; b.s.visible = b.c.visible = false; b.tr.forEach(s => { s.visible = false; }); if (b.g) { b.g.aimed = Math.max(0, (b.g.aimed || 1) - 1); b.g = null; } };
+  return Object.assign(A, {
+    max: MAX, show(a, to) { const b = bolts.find(q => q.t <= 0); if (!b) return; b.g = null; b.to = to; b.p = [...a]; b.v = [0, 2, 0]; b.t = 2.5; b.h = []; }, target, armed: () => A.met, shoot, lose(k) { const l = Math.min(A.n, k); A.n -= l; return l; },
+    step(dt, play) {
+      T += dt; wait -= dt; kick = Math.max(0, kick - dt * 5); if (play && A.firing && A.met) shoot();
+      let k = 0; F.forEach(([x, y, z], f) => { const far = Math.hypot(x - P.x, z - P.z); halos[f].material.opacity = .5 + .15 * Math.sin(T * 1.7 + f); if (far < 60) for (let i = 0; i < N; i++, k++) { const t = (T * .55 + i / N * 3.7) % 1, a = i * 2.4 + f, r = .12 + t * .75; gp[k * 3] = x + Math.cos(a) * r; gp[k * 3 + 1] = y + 1.35 + t * 5.2 - t * t * 6.1; gp[k * 3 + 2] = z + Math.sin(a) * r; } else k += N; }); g.attributes.position.needsUpdate = true;
+      if (play) { const near = F.find(q => Math.hypot(q[0] - P.x, q[2] - P.z) < 4.6 && Math.abs(q[1] - P.y) < 3); if (near && A.n < MAX) { const was = Math.floor(A.n); A.n = Math.min(MAX, A.n + dt * 8); if ((fill -= dt) < 0) { fill = .22; snd.fill(A.n / MAX); } if (!A.met) { A.met = true; C.toast(C.touch() ? 'Blue energy gathers in your hand. Tap Shoot when goblins come.' : 'Blue energy gathers in your hand. Click, or press Q, when goblins come.'); if (CR) CR.soon(14); } if (A.n >= MAX && was < MAX) { snd.full(); C.save(); } } }
+      const on = A.met && play !== undefined && C.started(), h = palm(), e = A.n / MAX; hand.forEach((s, i) => { s.visible = on; s.position.set(...h); const q = [.34, .2, .1][i] * (.35 + .65 * e) * (1 + .06 * Math.sin(T * 7 + i) + kick * .5); s.scale.set(q, q, 1); s.material.opacity = [.55, .8, 1][i] * (.25 + .75 * Math.min(1, e * 4)); });
+      orbit.forEach((s, i) => { s.visible = on && A.n >= 1; const a = T * 3 + i * 2.09, r = right(), q = .035; s.position.set(h[0] + r[0] * Math.cos(a) * .1, h[1] + Math.sin(a) * .06, h[2] + r[2] * Math.cos(a) * .1); s.scale.set(q, q, 1); }); Object.assign(glow, { x: h[0], y: on ? h[1] : -99, z: h[2], g: .15 + .5 * e });
+      light.g = 0; light.y = -99; for (const b of bolts) { if (b.t <= 0) continue; b.t -= dt; const p = b.p; if (b.g && !b.g.on) { b.g.aimed = Math.max(0, b.g.aimed - 1); b.g = target(); if (b.g) b.g.aimed = (b.g.aimed || 0) + 1; else b.t = Math.min(b.t, .3); }
+        if (b.g) { const q = b.g.G.position, w = [q.x - p[0], q.y + .65 * b.g.big - p[1], q.z - p[2]], l = Math.hypot(...w); if (l < .6) { const g = b.g; CR.burst(p[0], p[1], p[2], 5, 2, true, .3); snd.zap(); CR.hurt(g); drop(b); continue; } const m = 1 - Math.exp(-dt * 7); for (let i = 0; i < 3; i++) b.v[i] += (w[i] / l * 17 - b.v[i]) * m; }
+        if (b.to) { const w = [b.to[0] - p[0], b.to[1] + .6 - p[1], b.to[2] - p[2]], l = Math.hypot(...w); if (l < .7) { if (CR) CR.burst(p[0], p[1], p[2], 5, 2, true, .3); drop(b); continue; } const m = 1 - Math.exp(-dt * 7); for (let i = 0; i < 3; i++) b.v[i] += (w[i] / l * 17 - b.v[i]) * m; }
+        b.h.unshift([...p]); b.h.length = Math.min(b.h.length, 10); for (let i = 0; i < 3; i++) p[i] += b.v[i] * dt; b.s.visible = b.c.visible = true; b.s.position.set(...p); b.c.position.set(...p); b.s.scale.set(.75, .75, 1); b.c.scale.set(.3, .3, 1); b.tr.forEach((s, i) => { const q = b.h[i * 2 + 1]; s.visible = !!q; if (q) { s.position.set(...q); s.scale.set(.6 - i * .1, .6 - i * .1, 1); } }); Object.assign(light, { x: p[0], y: p[1], z: p[2], g: 1.1 }); if (b.t <= 0) drop(b); }
+    }
+  });
+}
+// The stone and water of one fountain, for a level to place: a wide basin, a pillar and a bowl, all lit blue.
+function fountain(x, y, z) {
+  const W = [.16, .55, 1], o = { sky: 1, tint: W, n: [0, 1, 0] }; disc(x, z, 3.7, y - .7, y + .09); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, c = (i + 1) / 12 * 6.283, p = (q, r, h) => [x + Math.cos(q) * r, y + h, z + Math.sin(q) * r]; beam(B('brick'), p(a, 1.75, .3), p(c, 1.75, .3), .24, .24, 6, { k: 1.2 }); tri(B('pool'), [p(0, 0, .4), p(c, 1.7, .4), p(a, 1.7, .4)], [[.5, .5], [.5 + Math.cos(c) * .5, .5 + Math.sin(c) * .5], [.5 + Math.cos(a) * .5, .5 + Math.sin(a) * .5]], o); }
+  posts.push({ x, z, r: 1.9, y0: y - 1, y1: y + .75 }); beam(B('brick'), [x, y, z], [x, y + 1.1, z], .3, .2, 8, { k: 1.2 }); beam(B('brick'), [x, y + 1.05, z], [x, y + 1.35, z], .2, .7, 10, { k: 1.2 }); beam(B('pool'), [x, y + 1.35, z], [x, y + 1.37, z], .62, .62, 10, { sky: 1, tint: W });
+  for (let i = 0; i < 4; i++) { const a = i * 1.571 + .785, c = Math.cos(a), s = Math.sin(a); beam(B('pool'), [x + c * .66, y + 1.33, z + s * .66], [x + c * 1.05, y + .4, z + s * 1.05], .05, .09, 5, { sky: 1, tint: [.3, .7, 1] }); beam(B('brick'), [x + c * 3.2, y, z + s * 3.2], [x + c * 3.2, y + 1.1, z + s * 3.2], .22, .1, 5, { k: 1.2 }); beam(B('pool'), [x + c * 3.2, y + 1.1, z + s * 3.2], [x + c * 3.2, y + 1.4, z + s * 3.2], .1, .02, 5, { sky: 1, tint: [.3, .7, 1] }); }
+  lamp3(x, y + 2, z, 17, [.12, .5, 1.4], 1.3); lamp3(x, y + .9, z + 2.4, 8, [.15, .6, 1.5], .7);
+}
+TEX.pool = makeTex(32, 32, (x, y) => { const n = noise(x / 4, y / 4, 321), v = n > .62 ? 255 : 150 + n * 90; return [v, v, v]; }); MAT.pool = mat(TEX.pool, { glow: 1, flow: .06 });
