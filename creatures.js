@@ -29,7 +29,7 @@ function makeCreatures(C) {
     vec3 c=mix(vec3(.45,.12,.9),vec3(1.,.42,.12),.5+.5*sin(n.y*4.+t*1.3+n.x*2.));float edge=smoothstep(.12,.0,abs(n.y-(k*2.4-1.2)));
     float rim=smoothstep(.95,.64,-normalize(v).z);
     gl_FragColor=vec4(c*(e*(.11+.05*sin(t*2.+q.x))+.006+w*.45+edge*.5)*mix(.12,1.,rim)*(1.-.6*air),1.);}` })); domeM.visible = false; domeM.renderOrder = 9; scene.add(domeM); domeP.m = new THREE.Mesh(domeM.geometry, domeM.material); domeP.m.visible = false; domeP.m.renderOrder = 9; scene.add(domeP.m);
-  const domeLight = { x: 0, y: -99, z: 0, r: 8, c: [.9, .45, 1.2], g: 0 }, globLight = { x: 0, y: -99, z: 0, r: 9, c: [1.5, .6, .15], g: 0 }, petLight = { x: 0, y: -99, z: 0, r: 4.5, c: [1.1, .55, .2], g: .5 }; LX.push(domeLight, globLight, petLight);
+  const domeLight = { x: 0, y: -99, z: 0, r: 8, c: [.9, .45, 1.2], g: 0 }, globLight = { x: 0, y: -99, z: 0, r: 9, c: [1.5, .6, .15], g: 0 }, petLight = { x: 0, y: -99, z: 0, r: 4.5, c: [.62, .66, .78], g: .5 }; LX.push(domeLight, globLight, petLight);
   /* ---------- acid rain ---------- */
   const RN = 420, rp = new Float32Array(RN * 6), rainG = new THREE.BufferGeometry(); rainG.setAttribute('position', new THREE.BufferAttribute(rp, 3)); const drops = Array.from({ length: RN }, () => [0, -99, 0, 0]);
   const rainM = new THREE.LineBasicMaterial({ color: 0x9fd84a, transparent: true, opacity: .5, depthWrite: false }), rain = new THREE.LineSegments(rainG, rainM); rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 6; scene.add(rain);
