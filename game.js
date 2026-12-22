@@ -332,7 +332,11 @@ function halt(m) { play = false; mode = m; ARM.firing = false; for (const k in k
 function pause() { play = false; mode = 'menu'; save(); ARM.firing = false; for (const k in keys) keys[k] = false; stick.x = stick.y = 0; stick.id = drag = null; if (document.pointerLockElement) document.exitPointerLock(); $('menu').hidden = false; $('hud').hidden = true; $('touch').style.display = 'none'; $('go').textContent = 'Keep walking'; showFound(); snd.hush(true); $('go').focus(); }
 $('go').addEventListener('click', begin); $('unstick').addEventListener('click', e => { toPath(); begin(e); }); $('tpp').addEventListener('click', pause); $('tl').addEventListener('click', () => { lamp = !lamp; }); for (const [n, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) $('tj').addEventListener(n, () => { keys.Space = v; }); $('te').addEventListener('click', () => take()); for (const [n, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) $('ts').addEventListener(n, () => { ARM.firing = v; }); $('ti').addEventListener('click', () => openBag()); $('tm').addEventListener('click', () => setMap(!mapOn));
 document.querySelectorAll('#moods button').forEach(b => b.addEventListener('click', () => setMood(+b.dataset.m, true)));
-$('retro').addEventListener('click', () => { const v = U.uRetro.value > .5 ? 0 : 1; U.uRetro.value = v; $('retro').setAttribute('aria-pressed', !!v); size(); });
+for (const [id, u, key, start] of [['retro', U.uWarp, 'the-stag-below-wobble', 0], ['pixels', U.uRetro, 'the-stag-below-pixels', 1]]) {
+  const put = v => { u.value = v; $(id).setAttribute('aria-pressed', !!v); size(); };
+  let v = start; try { v = +(localStorage.getItem(key) ?? start) ? 1 : 0; } catch (e) {} put(v);
+  $(id).addEventListener('click', () => { put(u.value > .5 ? 0 : 1); try { localStorage.setItem(key, u.value); } catch (e) {} });
+}
 const setTune = v => { snd.music(v); $('tune').setAttribute('aria-pressed', v); }; $('tune').addEventListener('click', () => setTune(!snd.music()));
 const setFeet = v => { snd.feet(v); $('feet').setAttribute('aria-pressed', v); }; $('feet').addEventListener('click', () => setFeet(!snd.feet()));
 $('vol').addEventListener('input', e => snd.vol(e.target.value / 100)); $('sens').addEventListener('input', e => { sens = e.target.value / 100; });

@@ -145,7 +145,7 @@ const TEX = {
 /* ---------- the console-style material ---------- */
 const NL = 9;
 const U = {
-  uTime: { value: 0 }, uRes: { value: new THREE.Vector2(400, 260) }, uRetro: { value: 1 },
+  uTime: { value: 0 }, uRes: { value: new THREE.Vector2(400, 260) }, uRetro: { value: 1 }, uWarp: { value: 0 }, // uRetro: coarse pixels. uWarp: the old console's trembling corners and sliding textures
   uFogOut: { value: new THREE.Vector3() }, uFogIn: { value: new THREE.Vector3(.02, .03, .03) }, uFar: { value: 40 },
   uAmb: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(.5, .7, .4).normalize() },
   uAmbIn: { value: new THREE.Vector3(.17, .2, .19) }, uGrade: { value: new THREE.Vector3(1, 1, 1) }, uGradeK: { value: 0 }, // a level can wash all stone and earth in one colour
@@ -153,7 +153,7 @@ const U = {
 };
 const VS = `
 attribute vec3 tint; attribute float sky;
-uniform float uTime,uRetro,uFar,uSway,uFlow,uAddV; uniform vec2 uRes;
+uniform float uTime,uWarp,uFar,uSway,uFlow,uAddV; uniform vec2 uRes;
 uniform vec3 uAmb,uSun,uDir,uAmbIn; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}];
 varying vec3 vC; varying vec3 vT; varying float vFog; varying float vSky;
 void main(){
@@ -171,8 +171,8 @@ void main(){
   vC=uAddV>.5?tint:t*min(l,vec3(1.15)); vSky=sky;
   vec4 v=viewMatrix*w; vFog=clamp((length(v.xyz)-3.)/(uFar-3.),0.,1.); vFog=1.-pow(1.-vFog,1.7);
   vec4 c=projectionMatrix*v;
-  if(uRetro>.5&&c.w>.05){ vec2 h=uRes*.5; c.xy=floor(c.xy/c.w*h+.5)/h*c.w; }
-  float k=mix(1.,c.w,uRetro*.55);
+  if(uWarp>.5&&c.w>.05){ vec2 h=uRes*.5; c.xy=floor(c.xy/c.w*h+.5)/h*c.w; }
+  float k=mix(1.,c.w,uWarp*.55);
   vT=vec3((uv+vec2(0.,uTime*uFlow))*k,k);
   gl_Position=c;
 }`;
