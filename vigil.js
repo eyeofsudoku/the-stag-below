@@ -45,8 +45,9 @@ function makeVigil(C) {
     }, far: 3.4, away: [8, 106, -200],
     step(dt, play) {
       const d = Math.hypot(P.x - V.bars[0], P.z - V.bars[1]), far = Math.min(Math.hypot(P.x - TX, P.z - TZ), open ? Math.hypot(P.x - PIT.x, P.z - PIT.z) : 1e9), under = C.inside() > .5;
-      if (!ready && C.started()) { ready = true; if (C.all()) unbar(true); } // an old save: they have been open for a while
-      if (!open && C.started() && C.all()) { const hear = under && d < 34; unbar(!hear); C.toast(hear ? 'The iron is moving. The bars are open.' : 'Far below, iron is moving. The bars are open.'); if (!hear) snd.grind(.35); }
+      if (!ready && C.started()) { ready = true; if (C.all()) { if (C.met()) unbar(true); else C.toast('Far below, the singing has not stopped.'); } } // an old save: they have been open for a while
+      if (gaze && held > 1) C.meet(); // nobody gets past the bars without having been seen once, and never while they are still looking
+      if (!open && C.started() && C.all() && C.met() && (!gaze || held > 7.5)) { const hear = under && d < 34; unbar(!hear); C.toast(hear ? 'The iron is moving. The bars are open.' : 'Far below, iron is moving. The bars are open.'); if (!hear) snd.grind(.35); }
       if (out > 0) { out -= dt; if (out < 1.1 || d > 12) L.visible = false; } // the fires go out for a moment, and when they come back the table is empty
       if (open && rise < 1) { rise = Math.min(1, rise + dt / 4.5); gate.position.y = V.gate.rise * smooth(rise); }
       const seen = far < 46 && (under || !open); if (!open) L.visible = far < 46; CAN.visible = !!open && seen; if (!seen && !gaze) { F.forEach(f => { f.G.visible = false; if (f.go) { place(f); f.home = f.yaw = f.end; } }); snd.vigil(0, false); return; } T += dt * (1 - k * .96);
