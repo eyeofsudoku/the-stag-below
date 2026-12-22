@@ -1,28 +1,19 @@
 // vigil.js: the ceremony behind the bars. They sway and sing around the stone table. Come close and look, and they stop, and every face turns to you.
-// They keep looking until you are far away. Then they go on as if nothing had happened.
-{
-  // One face, two states: 0 shut eyes, singing; 1 wide open, looking. Painted once, wrapped round the head with its front in the middle.
-  const face = open => makeTex(128, 64, (x, y) => {
-    const u = (x - 64) / 64 * 3.14, v = (y - 32) / 32 * 1.57, n = noise(x / 5, y / 5, 401), w = 214 + n * 34; let c = [w, w * .985, w * .94]; const ax = Math.abs(u); if (ax > 1.45) return c.map(q => q * .8);
-    const E = (cx, cy, rx, ry) => Math.hypot((ax - cx) / rx, (v - cy) / ry), sh = k => { c = c.map(q => q * k); };
-    if (ax > .8 && ax < 1.2 && v < -.05 && v > -.6) sh(.86); if (ax < .1 && v < .16 && v > -.18) sh(ax > .055 ? .8 : 1.03); if (E(.05, -.24, .035, .03) < 1) return [40, 26, 26];
-    if (open) { const e = E(.38, .13, .27, .27); if (e < 1) return e > .86 ? [96, 40, 40] : [7, 3, 5]; if (e < 1.25) sh(.6); if (E(0, -.62, .16, .035) < 1) return [58, 24, 26]; if (ax > .34 && ax < .37 && v < -.1 && v > -.1 - .5 * noise(u > 0 ? 3 : 9, 1, 7)) return [60, 34, 38]; }
-    else { const e = E(.36, .1, .22, .15); if (e < 1.25) sh(.58); if (Math.abs(v - .06 - ax * .05) < .026 && ax > .16 && ax < .56) return [52, 32, 34]; if (E(0, -.6, .13, .17) < 1) return [26, 8, 12]; }
-    return c; });
-  TEX.face0 = face(0); TEX.face1 = face(1); MAT.face0 = mat(TEX.face0, { glow: 1 }); MAT.face1 = mat(TEX.face1, { glow: 1 });
-}
+// They keep looking until you are far away. Then they go on as if nothing had happened. Once every place of the level is found the bars rise, and they stand in two lines and wait.
 function makeVigil(C) {
-  const { P, scene, snd } = C, V = LV.vigil, [TX, TY, TZ] = V.table, WHITE = [.6, .58, .53], ROBE = [.115, .10, .12], RED = [.36, .018, .03], HAIR = [.035, .028, .035], sky = 0;
+  const { P, scene, snd } = C, V = LV.vigil, [TX, TY, TZ] = V.table, RED = [.36, .018, .03], HAIR = [.035, .028, .035], sky = 0, norm = a => Math.atan2(Math.sin(a), Math.cos(a));
   const make = fn => { const q = {}; fn(m => q[m] || (q[m] = new Batch())); return Object.entries(q).map(([m, b]) => [b.geo(), m]); }, hang = (g, L) => L.map(([geo, m]) => { const me = new THREE.Mesh(geo, MAT[m]); g.add(me); return me; });
-  const lump = (B, p, q, a, b, c, s = 8) => beam(B(c === WHITE ? 'glow' : 'skin'), p, q, a, b, s, { sky, tint: c });
-  // Shared shapes: a long robe, a sleeve with a white hand, a head.
-  const robe = make(B => { lump(B, [0, 0, 0], [0, .75, 0], .34, .23, ROBE, 9); lump(B, [0, .75, 0], [0, 1.32, .01], .23, .25, ROBE, 9); lump(B, [0, 1.32, .01], [0, 1.47, .02], .25, .09, ROBE, 9); lump(B, [0, 1.44, .02], [0, 1.58, .03], .055, .05, WHITE, 7); });
-  const sleeve = make(B => { lump(B, [0, 0, 0], [0, -.52, .06], .075, .115, ROBE, 7); lump(B, [0, -.5, .06], [0, -.68, .08], .04, .035, WHITE, 6); for (let i = 0; i < 3; i++) lump(B, [(i - 1) * .025, -.67, .08], [(i - 1) * .034, -.84, .1], .013, .008, WHITE, 4); });
-  const headG = (() => { const b = new Batch(), N = 16, K = 12, at = (i, k) => { const a = i / N * 6.2832, e = (k / K - .5) * 3.1416, c = Math.cos(e), jaw = k < K / 2 ? 1 - (1 - k / (K / 2)) * .25 : 1, n = [-Math.sin(a) * c, Math.sin(e), -Math.cos(a) * c]; return [[n[0] * .098 * jaw, .15 + n[1] * .148, n[2] * .118 + .015], n, [i / N, k / K]]; };
-    for (let k = 0; k < K; k++) for (let i = 0; i < N; i++) for (const [p, q] of [[i, k], [i + 1, k], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i, k + 1]]) { const [a, n, u] = at(p, q); { const w = .6 + .4 * Math.max(0, n[2]); b.v(a, n, u, [w, w * .96, w * .9], sky); }; } return b.geo(); })();
-  const pupils = make(B => { for (const s of [-1, 1]) beam(B('glow'), [s * .04, .168, .118], [s * .04, .168, .136], .0135, .012, 6, { sky, tint: [1, .93, .84] }); });
-  const F = V.crowd.map(([x, y, z], i) => { const G = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group(), tall = .94 + hash(i, 3, 5) * .16; G.position.set(x, y, z); G.scale.set(1, tall, 1); G.add(body); hang(body, robe); head.position.set(0, 1.55, .03); head.scale.setScalar(1.32); body.add(head); const sk = new THREE.Mesh(headG, MAT.face0); head.add(sk); const pup = hang(head, pupils)[0]; pup.visible = false;
-    const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * .235, 1.36, .02); hang(a, sleeve); body.add(a); return a; }); scene.add(G); const home = Math.atan2(TX - x, TZ - z); return { G, body, head, sk, pup, arms, x, y: y + 1.6 * tall, z, home, y0: y, yaw: home, hy: 0, hp: .3, late: hash(i, 8, 5) * .55, stare: false, ph: hash(i, 4, 5) * .5, priest: i === 0 }; });
+  const lump = (B, p, q, a, b, c, s = 8) => beam(B('skin'), p, q, a, b, s, { sky, tint: c });
+  scene.add(TITAN.group); const lid = LID && new THREE.Mesh(LID.geo(), MAT.rock); if (lid) scene.add(lid); const shaft = SHAFT && new THREE.Mesh(SHAFT.geo(), MAT.rock); if (shaft) scene.add(shaft);
+  // the floor under a figure, with the round steps of the table and of the statue
+  const ground = (x, z) => { const a = Math.hypot(x - TX, z - TZ), g = TY - 1.55; let y = cave(x, z)[1]; if (a < 3.1) y = Math.max(y, g + .3); if (a < 2.3) y = Math.max(y, g + .55); if (Math.hypot(x - TITAN.x, z - TITAN.z - .6) < 11.6) y = Math.max(y, TITAN.y); return y; };
+  // Where they stand once the way is free: two lines from the bars to the tunnel, two arcs before the statue, and the one in red at its feet.
+  const WAY = [[21.6, -51], [26.2, -52.8], [28.4, -57], [31.4, -61.6], [32, -70]], SPOT = [];
+  { const len = WAY.slice(1).map((p, i) => Math.hypot(p[0] - WAY[i][0], p[1] - WAY[i][1])), at = d => { let i = 0; while (i < len.length - 1 && d > len[i]) d -= len[i++]; const t = d / len[i], a = WAY[i], b = WAY[i + 1]; return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), (b[0] - a[0]) / len[i], (b[1] - a[1]) / len[i]]; };
+    for (let d = 2.4; d < 14.5; d += 1.35) for (const s of [-1, 1]) { const [x, z, ux, uz] = at(d), p = [x - uz * s * 1.5, z + ux * s * 1.5]; if (cave(...p)[0] < -.7 && !posts.some(q => q.y1 < 0 && q.y1 > -9 && Math.hypot(q.x - p[0], q.z - p[1]) < q.r + .45)) if (!SPOT.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1)) SPOT.push([...p, 0]); }
+    for (let i = 0; SPOT.length < V.crowd.length - 1 && i < 60; i++) { const a = (.34 + (i >> 1) * .115) * (i % 2 ? 1 : -1), p = [TITAN.x + Math.sin(a) * 13.3, TITAN.z + .6 + Math.cos(a) * 13.3]; if (cave(...p)[0] < -.9 && !posts.some(q => q.y1 < 0 && Math.hypot(q.x - p[0], q.z - p[1]) < q.r + .5) && !SPOT.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1)) SPOT.push([...p, 1]); } }
+  const F = V.crowd.map(([x, y, z], i) => { const priest = i === 0, tall = .95 + hash(i, 3, 5) * .13, S = WITCH.make(priest ? 'cantor' : 'singer', { scale: tall * (priest ? 1.06 : 1) }), G = S.G; S.end = .05; S.o.head.rotation.order = 'YXZ'; S.tone.value.set(1.25, .62, .24); G.position.set(x, y, z); scene.add(G); const home = Math.atan2(TX - x, TZ - z);
+    return { S, G, i, x, z, y: y + 1.6 * tall, home, yaw: home, hy: 0, hp: .3, kn: 0, late: hash(i, 8, 5) * .55, stare: false, ph: hash(i, 4, 5) * .5, priest, tall, vis: true, go: null, spd: 0, look: 0, hold: 0 }; });
   // The one on the table: a grown figure in a long red dress, tied down, with black hair falling over the edge.
   const L = new THREE.Group(); L.position.set(TX, TY, TZ + .62); L.rotation.y = V.turn || 0; scene.add(L); const chest = new THREE.Group(); L.add(chest);
   hang(chest, make(B => { lump(B, [-.5, .13, 0], [-.05, .15, 0], .155, .175, RED, 9); })); hang(L, make(B => { lump(B, [-.05, .13, 0], [.62, .13, 0], .175, .2, RED, 9); lump(B, [.62, .13, 0], [1.02, .1, 0], .2, .25, RED, 9); for (const s of [-1, 1]) { lump(B, [-.42, .13, s * .17], [-.05, .1, s * .36], .06, .055, RED, 6); lump(B, [-.05, .1, s * .36], [.12, .08, s * .44], .032, .026, [.8, .62, .52], 6); lump(B, [1, .09, s * .08], [1.16, .15, s * .09], .04, .03, [.8, .62, .52], 6); }
@@ -30,26 +21,63 @@ function makeVigil(C) {
   const face = new THREE.Group(); face.position.set(-.62, .15, 0); L.add(face); hang(face, make(B => { lump(B, [.1, -.01, 0], [0, 0, 0], .05, .05, [.8, .62, .52], 7); lump(B, [.03, 0, 0], [-.09, 0, 0], .075, .1, [.8, .62, .52], 9); lump(B, [-.09, 0, 0], [-.19, 0, 0], .1, .075, HAIR, 9); lump(B, [-.02, -.05, 0], [-.17, -.04, 0], .1, .11, HAIR, 9); }));
   hang(L, make(B => { for (let i = 0; i < 17; i++) { const z = (i - 8) * .026, l = .62 + hash(i, 1, 6) * .5, x = -.92 - hash(i, 2, 6) * .05; lump(B, [-.72, .14, z * .7], [x, .07, z * 1.3], .034, .028, HAIR, 4); lump(B, [x, .07, z * 1.3], [x - .03, .07 - l, z * 1.7], .028, .006, HAIR, 4); } }));
   { // one of them wears something small and bright round the neck
-    const f = F.filter(q => !q.priest).sort((a, b) => Math.hypot(a.x - V.bars[0], a.z - V.bars[1]) - Math.hypot(b.x - V.bars[0], b.z - V.bars[1]))[0]; hang(f.body, make(B => { for (let i = 0; i < 7; i++) { const p = k => { const a = (k / 7 - .5) * 2.7; return [Math.sin(a) * .1, 1.18 - Math.cos(a) * .1, .29]; }, w = k => .008 + .011 * Math.min(k, 7 - k); beam(B('glow'), p(i), p(i + 1), w(i), w(i + 1), 4, { sky, tint: [1.1, 1.14, 1.25] }); } })); }
-  let down = 0, held = 0, T = 0, gaze = false, k = 0, hold = 0, sung = 0;
-  const S = { gaze: () => gaze, wake() { if (gaze || Math.hypot(P.x - V.bars[0], P.z - V.bars[1]) > V.far) return; gaze = true; snd.stare(); }, amount: () => k, down: () => down, figures: F,
+    const f = F.filter(q => !q.priest).sort((a, b) => Math.hypot(a.x - V.bars[0], a.z - V.bars[1]) - Math.hypot(b.x - V.bars[0], b.z - V.bars[1]))[0], c = f.S.o.chest, g = new THREE.Group(); f.S.G.updateMatrixWorld(true); const w = c.getWorldPosition(new THREE.Vector3()); f.G.worldToLocal(w); g.position.set(-w.x, -w.y, -w.z); c.add(g); f.moon = true;
+    hang(g, make(B => { for (let i = 0; i < 7; i++) { const p = k => { const a = (k / 7 - .5) * 2.7; return [Math.sin(a) * .085, 1.40 - Math.cos(a) * .085, .135]; }, w = k => .007 + .009 * Math.min(k, 7 - k); beam(B('glow'), p(i), p(i + 1), w(i), w(i + 1), 4, { sky, tint: [1.1, 1.14, 1.25] }); } })); }
+  // Everyone has a place to go; nearest first, so that nobody has to cross the room.
+  { const L = F.filter(f => !f.priest); SPOT.forEach(q => { L.sort((a, b) => Math.hypot(a.x - q[0], a.z - q[1]) - Math.hypot(b.x - q[0], b.z - q[1])); const f = L.shift(); if (f) f.to = q; }); F[0].to = [TITAN.x, TITAN.z + 9.6, 2]; }
+  const wax = make(B => { beam(B('glow'), [0, -.13, 0], [0, .03, 0], .02, .018, 5, { sky, tint: [.95, .74, .46] }); beam(B('glow'), [0, .035, 0], [0, .07, 0], .006, .016, 4, { sky, tint: [1.9, 1.15, .42] }); beam(B('glow'), [0, .07, 0], [0, .15, 0], .016, .002, 4, { sky, tint: [1.9, 1.15, .42] }); })[0][0], CAN = new THREE.InstancedMesh(wax, MAT.glow, F.length), M4 = new THREE.Matrix4(); CAN.frustumCulled = false; CAN.visible = false; scene.add(CAN);
+  const gate = new THREE.Group(); { const m = new THREE.Mesh(V.gate.geo, MAT.skin); gate.add(m); scene.add(gate); }
+  let down = 0, held = 0, T = 0, gaze = false, k = 0, hold = 0, open = 0, ready = false, out = 0, rise = 0, deep = 0; const lampC = LV.lampC.slice(), amb = LV.ambIn.slice();
+  // The way there: round the table, then along the line to the tunnel.
+  const route = f => { const [x, z, far] = f.to, L = [], polar = (px, pz) => Math.atan2(pz - TZ, px - TX), a = polar(f.x, f.z), e = far ? [31.2, -60.4] : [x, z], r = 4.6 + (f.i % 4) * .45, d = norm(polar(...e) - a), n = Math.ceil(Math.abs(d) / .3); for (let i = 0; i <= n; i++) L.push([TX + Math.cos(a + d * i / Math.max(1, n)) * r, TZ + Math.sin(a + d * i / Math.max(1, n)) * r]); if (far) L.push([31.4, -61.6], [32, -70], [32 + Math.sign(x - 32.01) * 2, -72.6]); L.push([x, z]); return L; };
+  const place = f => { f.x = f.to[0]; f.z = f.to[1]; f.go = null; f.spd = 0; f.home = f.to[2] ? Math.atan2(TITAN.x - f.x, TITAN.z - f.z) : f.home; f.yaw = f.home; f.hold = 1; };
+  for (const f of F) if (!f.to[2]) { let b = 1e9; for (let i = 0; i < WAY.length - 1; i++) for (let t = 0; t <= 1; t += .05) { const x = lerp(WAY[i][0], WAY[i + 1][0], t), z = lerp(WAY[i][1], WAY[i + 1][1], t), d = Math.hypot(x - f.to[0], z - f.to[1]); if (d < b) { b = d; f.side = Math.atan2(x - f.to[0], z - f.to[1]); } } }
+  function unbar(now) {
+    open = 1; gaze = false; hold = 0; if (now) L.visible = false; else out = 2.2; for (const f of F) { if (!f.to[2]) f.end = f.side; else f.end = Math.atan2(TITAN.x - f.to[0], TITAN.z - f.to[1]); }
+    if (now) { rise = 1; gate.position.y = V.gate.rise; F.forEach(f => { place(f); f.home = f.yaw = f.end; }); } else { snd.grind(.9); F.forEach(f => { f.go = route(f); f.wait = 2.5 + hash(f.i, 6, 5) * 3; }); }
+    V.gate.box.y0 = V.gate.top; C.opened();
+  }
+  const S = { gaze: () => gaze, wake() { if (open || gaze || Math.hypot(P.x - V.bars[0], P.z - V.bars[1]) > V.far) return; gaze = true; snd.stare(); }, amount: () => k, down: () => down, figures: F, open: () => open, rise: () => rise,
+    // warm air in the rooms, and the great stag: as large as it is when you stand below it, larger than that from the valley
+    sky(dt) {
+      const under = LV.inside(P) > .5, room = under && (P.x > 22.4 && P.z < -38 || P.x > 10 && P.z < -64), w = 1 - Math.exp(-dt * 2.2); deep += ((room ? 1 : 0) - deep) * w; const g = TITAN.group, s = room ? 1 : S.far; g.visible = room || !under; if (g.scale.x !== s) { g.scale.setScalar(s); if (room) g.position.set(TITAN.x, TITAN.y, TITAN.z); else g.position.set(...S.away); TITAN.near.visible = room; TITAN.far.visible = !room; if (lid) lid.visible = !room; if (shaft) shaft.visible = room; }
+      if (deep > .002 || S.was) { S.was = deep > .002; U.uFogIn.value.set(lerp(.02, .085, deep), lerp(.03, .026, deep), lerp(.03, .011, deep)); U.uFar.value = lerp(U.uFar.value, Math.max(U.uFar.value, 88), deep); const W = [.98, .56, .27], A = [.15, .072, .042]; for (let i = 0; i < 3; i++) { LV.lampC[i] = lerp(lampC[i], W[i], deep); LV.ambIn[i] = lerp(amb[i], A[i], deep); } }
+    }, far: 3.4, away: [8, 106, -200],
     step(dt, play) {
-      const d = Math.hypot(P.x - V.bars[0], P.z - V.bars[1]), far = Math.hypot(P.x - TX, P.z - TZ); L.visible = far < 46; F.forEach(f => { f.G.visible = far < 46; }); if (far > 46 && !gaze) { snd.vigil(0, false); return; } T += dt * (1 - k * .96);
-      const dx = TX - P.x, dz = TZ - P.z, l = Math.hypot(dx, dz) || 1, facing = (-Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz) / l * Math.cos(P.pitch), under = C.inside() > .5;
-      if (play && !gaze && under && d < V.near && facing > .72 && Math.abs(P.y - V.bars[2]) < 5) { if ((hold += dt) > .5) { gaze = true; snd.stare(); C.woke(); } } else if (!gaze) hold = 0;
+      const d = Math.hypot(P.x - V.bars[0], P.z - V.bars[1]), far = Math.min(Math.hypot(P.x - TX, P.z - TZ), open ? Math.hypot(P.x - PIT.x, P.z - PIT.z) : 1e9), under = C.inside() > .5;
+      if (!ready && C.started()) { ready = true; if (C.all()) unbar(true); } // an old save: they have been open for a while
+      if (!open && C.started() && C.all()) { const hear = under && d < 34; unbar(!hear); C.toast(hear ? 'The iron is moving. The bars are open.' : 'Far below, iron is moving. The bars are open.'); if (!hear) snd.grind(.35); }
+      if (out > 0) { out -= dt; if (out < 1.1 || d > 12) L.visible = false; } // the fires go out for a moment, and when they come back the table is empty
+      if (open && rise < 1) { rise = Math.min(1, rise + dt / 4.5); gate.position.y = V.gate.rise * smooth(rise); }
+      const seen = far < 46 && (under || !open); if (!open) L.visible = far < 46; CAN.visible = !!open && seen; if (!seen && !gaze) { F.forEach(f => { f.G.visible = false; if (f.go) { place(f); f.home = f.yaw = f.end; } }); snd.vigil(0, false); return; } T += dt * (1 - k * .96);
+      const dx = TX - P.x, dz = TZ - P.z, l = Math.hypot(dx, dz) || 1, facing = (-Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz) / l * Math.cos(P.pitch);
+      if (play && !open && !gaze && under && d < V.near && facing > .72 && Math.abs(P.y - V.bars[2]) < 5) { if ((hold += dt) > .5) { gaze = true; snd.stare(); C.woke(); } } else if (!gaze) hold = 0;
       if (gaze && d > V.far) { gaze = false; hold = 0; } k += ((gaze ? 1 : 0) - k) * (1 - Math.exp(-dt * (gaze ? 6 : 1.2)));
-      if (play) snd.vigil(under ? clamp(1 - (d - 2) / 40) ** 1.7 : clamp(1 - d / 60) ** 3 * .3, gaze || k > .3);
+      if (play) snd.vigil((under ? clamp(1 - ((open ? Math.min(far, d) : d) - 2) / 40) ** 1.7 : clamp(1 - d / 60) ** 3 * .3) * (open ? .55 : 1), gaze || k > .3);
       // After a while they stop looking and go down on their knees.
-      held = gaze ? held + dt : 0; { const w = held > 3.6 ? 1 : 0, v = dt * (w ? .75 : .45); down += clamp(w - down, -v, v); } const kn = smooth(down);
-      for (const f of F) {
-        f.late0 = gaze ? (f.late0 ?? 0) + dt : 0; const st = gaze && f.late0 > .12 + f.late; if (st !== f.stare) { f.stare = st; f.sk.material = st ? MAT.face1 : MAT.face0; f.pup.visible = st; }
-        const t = T + f.ph, w = (T % 16) / 16, bow = w > .72 ? Math.sin((w - .72) / .28 * 3.1416) : 0, up = w > .36 && w < .68 ? Math.sin((w - .36) / .32 * 3.1416) : 0, q = 1 - k; let want = f.home; const tp = Math.atan2(P.x - f.x, P.z - f.z), norm = a => Math.atan2(Math.sin(a), Math.cos(a));
-        if (st) want = f.home + norm(tp - f.home) * .55; f.yaw += norm(want - f.yaw) * (1 - Math.exp(-dt * (st ? 2.4 : 1.3))); f.G.rotation.y = f.yaw;
+      held = gaze ? held + dt : 0; { const w = held > 3.6 ? 1 : 0, v = dt * (w ? .75 : .45); down += clamp(w - down, -v, v); }
+      const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), clock = C.clock(); let most = 0;
+      F.forEach((f, i) => {
+        const pd = Math.hypot(P.x - f.x, P.z - f.z), S = f.S, o = S.o;
+        if (f.go) { // on the way to a new place
+          if (f.kn < .05 && (f.wait -= dt) < 0) { const [x, z] = f.go[0], a = x - f.x, b = z - f.z, r = Math.hypot(a, b); f.spd += (1.15 - f.spd) * Math.min(1, dt * 3); if (r < .22) { f.go.shift(); if (!f.go.length) { f.go = null; f.home = f.end; f.x = f.to[0]; f.z = f.to[1]; } } else { const m = Math.min(r, f.spd * dt); f.x += a / r * m; f.z += b / r * m; f.home = Math.atan2(a, b); } }
+        } else f.spd += (0 - f.spd) * Math.min(1, dt * 5);
+        const at = open && !f.go, bowed = at && pd < (f.kn > .4 ? 6.4 : 4.4) ? 1 : 0, w1 = open ? bowed : down; f.kn = open ? f.kn + clamp(w1 - f.kn, -dt * .7, dt * .85) : down; most = Math.max(most, f.kn); const kn = smooth(f.kn); f.hold += ((at ? 1 : 0) - f.hold) * Math.min(1, dt * 1.6);
+        const vis = f.G.visible = pd < 3 || pd < 60 && (-sy * (f.x - P.x) - cy * (f.z - P.z)) > -1.5; f.late0 = gaze ? (f.late0 ?? 0) + dt : 0; const st = open ? at && pd < 9.5 : gaze && f.late0 > .12 + f.late; if (st !== f.stare) { f.stare = st; S.face(st ? 1 : 0); }
+        const t = T + f.ph, w = (T % 16) / 16, bow = w > .72 ? Math.sin((w - .72) / .28 * 3.1416) : 0, up = w > .36 && w < .68 ? Math.sin((w - .36) / .32 * 3.1416) : 0, q = open ? .4 * (1 - f.hold * .6) : 1 - k, tp = Math.atan2(P.x - f.x, P.z - f.z); let want = f.home;
+        if (st) want = f.home + norm(tp - f.home) * (open ? f.priest ? 1 : .3 : .55); f.yaw += norm(want - f.yaw) * (1 - Math.exp(-dt * (f.go ? 5 : st ? 2.4 : 1.3)));
         // the head goes first, and further: round to where you are, a little tilted
-        const hy = st ? norm(tp - f.yaw) : 0, hp = st ? -Math.atan2(P.y + 1.6 - f.y, Math.hypot(P.x - f.x, P.z - f.z)) : .34 + bow * .25 - up * .75, r = 1 - Math.exp(-dt * (st ? 7 : 2)); f.hy += (hy - f.hy) * r; f.hp += (hp - f.hp) * r; f.head.rotation.set(f.hp, f.hy, st ? (hash(f.x, f.z, 9) - .5) * .5 * k : 0, 'YXZ');
-        f.body.rotation.z = Math.sin(t * 1.15) * .085 * q; f.body.rotation.x = bow * .42 * q + kn * .2; f.G.position.y = f.y0 - .6 * kn; f.head.rotation.x += kn * .75; if (st) f.pup.visible = kn < .6; f.arms.forEach((a, i) => { const s = i ? 1 : -1, e = f.priest ? .75 + .25 * up : up; a.rotation.x = -(f.priest ? 2.5 : 2.35) * e * (f.priest ? 1 : q) - .12; a.rotation.z = s * (.12 + .3 * e * q); });
-      }
-      const br = Math.sin(C.clock() * 2.1); chest.scale.set(1, 1 + br * .035, 1 + br * .02); face.rotation.x = Math.sin(C.clock() * .5) * .25 * (1 - k); V.lights.forEach((q, i) => { q.g = q.g0 * (.88 + .12 * Math.sin(C.clock() * (6 + i))) * (1 - k * .3); });
+        const y0 = ground(f.x, f.z), hy = st ? clamp(norm(tp - f.yaw), -1.35, 1.35) : 0, hp = st ? clamp(-Math.atan2(P.y + 1.6 - (y0 + (1.6 - .44 * kn) * f.tall), Math.max(.6, pd)), -.5, .5) : f.go ? .12 : open ? .16 : .24 + bow * .22 - up * .7, r = 1 - Math.exp(-dt * (st ? 7 : 2)); f.hy += (hy - f.hy) * r; f.hp += (hp - f.hp) * r; f.y = y0 + 1.6 * f.tall; f.y1 = (f.y1 ?? y0) + (y0 - (f.y1 ?? y0)) * Math.min(1, dt * 9);
+        f.G.position.set(f.x, f.y1, f.z); f.G.rotation.y = f.yaw; if (!vis) return; S.pose(dt, t, { spd: f.spd });
+        const sway = Math.sin(t * 1.15) * .06 * q, hum = open ? 0 : 1; o.hip.position.y -= .445 * kn; o.hip.rotation.z = sway * .5; o.chest.rotation.z = sway; o.chest.rotation.x += bow * .5 * q * hum + kn * .16; o.head.rotation.set(f.hp - (bow * .3 * q * hum + kn * .16) * (st ? .5 : 0) + kn * (open ? .3 : .62), f.hy * (open ? 1 : 1 - kn * .8), st ? (hash(f.i, 7, 9) - .5) * .34 * (open ? .6 : k) : 0);
+        if (kn > .01) for (const [u, l] of [[o.ulR, o.llR], [o.ulL, o.llL]]) { u.rotation.x = lerp(u.rotation.x, -.12, kn); l.rotation.x = lerp(l.rotation.x, 1.66, kn); }
+        if (f.priest) { const e = open ? (f.go ? 0 : lerp(.9, .15, kn)) : .72 + .28 * up, b = Math.sin(clock * .6) * .05; for (const s of [0, 1]) S.arm(s, lerp(-.12, -2.45 + b, e), lerp(.12, .42, e), lerp(.1, .22, e)); }
+        else if (!open || f.hold > .02 || !f.go) { const e = open ? 0 : up * q, h = f.hold; for (const s of [0, 1]) S.arm(s, lerp(lerp(-.1, -2.35, e), -.62, h), lerp(lerp(.1, .38, e), -.2, h), lerp(lerp(.14, .24, e), 1.0, h)); }
+        S.settle(); if (open && !f.priest) { M4.makeTranslation(S.tip.x, S.tip.y, S.tip.z); const h = f.hold > .3 ? 1 : 0; M4.scale(new THREE.Vector3(h, h, h)); CAN.setMatrixAt(i, M4); const fl = .85 + .15 * Math.sin(clock * 9 + f.i * 2); S.light.value.set(S.tip.x, S.tip.y + .1, S.tip.z, h ? 1.7 * fl : .1); } else { M4.makeScale(0, 0, 0); CAN.setMatrixAt(i, M4); }
+      }); if (open) { CAN.instanceMatrix.needsUpdate = true; down = most; }
+      // you cannot walk through them
+      if (open && play) for (const f of F) { const a = P.x - f.x, b = P.z - f.z, r = Math.hypot(a, b); if (r < .52 && r > .001 && Math.abs(P.y - f.y1) < 1.6) { const x = f.x + a / r * .52, z = f.z + b / r * .52; if (!C.blocked(x, z, P.y, 1)) { P.x = x; P.z = z; } } }
+      const br = Math.sin(clock * 2.1); if (L.visible) { chest.scale.set(1, 1 + br * .035, 1 + br * .02); face.rotation.x = Math.sin(clock * .5) * .25 * (1 - k); } V.lights.forEach((q, i) => { q.g = q.g0 * (.88 + .12 * Math.sin(clock * (6 + i))) * (1 - k * .3) * (out > 0 ? clamp(Math.abs(out - 1.1) * 2.2 - .5) : 1); });
     } };
   return S;
 }

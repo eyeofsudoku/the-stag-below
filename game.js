@@ -558,7 +558,7 @@ const LX = [...LIGHTS, ...LV.lights];
 const how = () => !ARM.met ? 'Your gremlin steps in front of you.' : touch ? 'Tap Shoot: your energy finds the nearest one.' : 'Click or press Q: your energy finds the nearest one.';
 CR = LV.creatures ? makeCreatures({ bow: () => VG ? VG.down() : 0, armed: () => ARM.met, how, struck, P, scene, snd, LX, inv, puffMat, burnt, blocked, floorAt, headroom, toast, say, tip, calm, clock: () => T, inside: () => inside, flying: () => fx.fly > 0, save: () => save(), guest: () => !!NET && NET.guest(), rain: () => NET && NET.rain(), hitFar: i => NET && NET.hitFar(i) }) : null;
 ARM = makeArms({ P, cam, scene, snd, LX, puffMat, CR, tip, toast, touch: () => touch, started: () => started, shot: p => NET && NET.shot(p), save: () => save(), wall: (x, y, z) => { const c = LV.roof(x, z); if (y < 13.5 && c < 90 ? y > c || y < LV.floor(x, z) : y < groundH(x, z)) return true; for (const b of cellAt(x, z).b) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y > b.y0 && y < b.y1) return true; return false; } });
-if (LV.vigil) VG = makeVigil({ woke: () => NET && NET.woke(), P, scene, snd, inside: () => inside, clock: () => T });
+if (LV.vigil) cam.far = 420, VG = makeVigil({ woke: () => NET && NET.woke(), P, scene, snd, inside: () => inside, clock: () => T, all: () => found.size >= PLACES.length, started: () => started, toast, blocked, opened: () => regrid() });
 // A goblin that reaches you knocks you back and shakes some energy loose. Nothing worse, yet.
 function struck(q) {
   const a = Math.atan2(P.x - q.x, P.z - q.z); for (let i = 0; i < 12; i++) { const x = P.x + Math.sin(a) * .11, z = P.z + Math.cos(a) * .11; if (blocked(x, z, P.y) || Math.abs(floorAt(x, z, P.y) - P.y) > .5) break; P.x = x; P.z = z; }
@@ -579,7 +579,7 @@ function update(dt) {
   fade = Math.max(0, fade - dt * .6); postU.dark.value = fade;
   const m = MOODS[mood], k = 1 - Math.exp(-dt * 1.6);
   for (const n of ['fog', 'top', 'amb', 'sun', 'shaft']) for (let i = 0; i < 3; i++) cur[n][i] += (m[n][i] - cur[n][i]) * k; cur.far += (m.far - cur.far) * k; cur.moon += (m.moon - cur.moon) * k; const owl = fx.owl > 0 ? 1 : 0; owlK += (owl - owlK) * k;
-  const acid = CR ? CR.storm() * (1 - inside) : 0, sour = (a, b) => a.map((v, i) => lerp(v, b[i], acid * (fx.fly > 0 ? .2 : .4)) * 1); put(U.uFogOut, sour(cur.fog, [.10, .15, .05])); put(U.uAmb, cur.amb.map(v => v * (1 + owlK * .9))); put(U.uSun, cur.sun); put(skyU.uTop, sour(cur.top, [.05, .09, .03])); { const a = LV.ambIn || [.17, .2, .19]; U.uAmbIn.value.set(...a.map(v => v * (1 + owlK * 1.8))); } skyU.uMoon.value = cur.moon; U.uFar.value = cur.far * (1 + owlK); if (STAR4) STAR4.sky(skyU);
+  const acid = CR ? CR.storm() * (1 - inside) : 0, sour = (a, b) => a.map((v, i) => lerp(v, b[i], acid * (fx.fly > 0 ? .2 : .4)) * 1); put(U.uFogOut, sour(cur.fog, [.10, .15, .05])); put(U.uAmb, cur.amb.map(v => v * (1 + owlK * .9))); put(U.uSun, cur.sun); put(skyU.uTop, sour(cur.top, [.05, .09, .03])); { const a = LV.ambIn || [.17, .2, .19]; U.uAmbIn.value.set(...a.map(v => v * (1 + owlK * 1.8))); } skyU.uMoon.value = cur.moon; U.uFar.value = cur.far * (1 + owlK); if (STAR4) STAR4.sky(skyU); if (VG) VG.sky(dt);
   inside += (LV.inside(P) - inside) * Math.min(1, dt * 4);
   // camera
   if (started) {

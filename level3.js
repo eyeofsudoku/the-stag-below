@@ -10,11 +10,12 @@ CAVES = [
   [14, 5, 14, -8, 3, 0, -3, 5.6], [14, -18, 14, -18, 11.5, -3, -3, 10], [24, -20, 39, -20, 3, -3, -4, 5.4], [48, -20, 48, -20, 10.5, -4, -4, 9.5], [48, 19, 50, -11, 3, 2, -4, 5.6],
   [6, -26, -5, -42, 3, -3, -6, 5.4], [-10, -50, -10, -50, 9.5, -6, -6, 8], [14, -28, 14, -44, 3, -3, -7, 5.4], [14, -51, 14, -51, 7, -7, -7, 7], [-2, -51, 8, -51, 3, -6, -7, 5.4],
   [16, -51, 26, -51, 4.6, -7, -7.9, 6.4], [31.5, -51, 31.5, -51, 12, -8.2, -8.2, 10.5],
+  [31.5, -60, 32, -70, 3.2, -8.2, -9, 6.6], [32, -83, 32, -83, 17, -9, -9, 46],
   [-26, 3, -29, -10, 3, 1, -4, 5.6], [-34, -22, -34, -22, 12.5, -4, -4, 10], [-25, -30, -15, -43, 3, -4, -6, 5.4], [-45, -28, -56, -36, 3, -4, -5, 5.2], [-60, -42, -60, -42, 7.5, -5, -5, 7.5]
 ];
 MOUTHS = [[14, 6, 0], [-26, 4, 1], [48, 20, 2]];
 WAYS = [[-50, 66, -34, 47], [-34, 47, -16, 41], [-16, 41, 4, 50], [4, 50, 14, 44], [14, 44, 14, 24], [18, 14, 14, 8], [6, 17, -14, 15], [-14, 15, -26, 6], [22, 20, 40, 28], [40, 28, 48, 22]];
-const BLACK = [-34, -22];
+const BLACK = [-34, -22], PIT = { x: 32, z: -83, r: 17, y: -9 }; pit = (x, z) => Math.hypot(x - PIT.x, z - PIT.z) < PIT.r + .8 && z < -66; PITS = true;
 dig = (x, z, f) => { const r = Math.hypot(x - BLACK[0], z - BLACK[1]); if (r < 11) f -= 1.2 * smooth((8.8 - r) / 2) * smooth((r - 2.6) / 1.4); return f; };
 layGround(); MAT.white = mat(TEX.white);
 buildGround(); gates(['sigilG', 'sigilG', 'sigilG'], [GREEN, DEEP, MOSS]);
@@ -62,16 +63,16 @@ const FOUNT = [[14, 19], [48, -20], [-60, -43]].map(([x, z]) => [x, (cave(x, z)[
 }
 /* ---------- the bars, and what is behind them ---------- */
 const BARX = 21.6, VT = [29.8, 0, -51]; { const c = cave(VT[0], VT[2]); VT[1] = c[1] + 1.55; }
-const VLIGHTS = [];
+const VLIGHTS = [], GATE = { rise: 3.9, top: -3.5 };
 {
-  const f = -7.6, z0 = -54.8, z1 = -47.2, top = f + 4.1, x = BARX; box(x - .5, f - 2, z0 - 7, x + .5, f + 11, z0, 'brick'); box(x - .5, f - 2, z1, x + .5, f + 11, z1 + 7, 'brick'); box(x - .55, top, z0, x + .55, f + 11, z1, 'brick'); box(x - .6, f - 2, z0, x + .6, f + .72, z1, 'flag');
-  const iron = { sky: 0, tint: [.34, .32, .3] }; for (let z = z0 + .3; z < z1; z += .46) { beam(B('skin'), [x, f + .5, z], [x, top + .1, z], .045, .045, 6, iron); beam(B('skin'), [x - .02, f + 1.7, z], [x + .02, f + 1.8, z], .06, .06, 6, iron); } for (const y of [f + .74, top - .5]) box(x - .05, y, z0, x + .05, y + .1, z1, 'skin', { ...iron, ghost: 1 }); boxes.push({ x0: x - .3, x1: x + .3, y0: f - 2, y1: f + 11, z0, z1 });
+  const f = -7.6, z0 = -54.8, z1 = -47.2, top = f + 4.1, x = BARX; box(x - .5, f - 2, z0 - 7, x + .5, f + 11, z0, 'brick'); box(x - .5, f - 2, z1, x + .5, f + 11, z1 + 7, 'brick'); box(x - .55, top, z0, x + .55, f + 11, z1, 'brick'); box(x - .6, f - 2, z0, x + .6, f + .72, z1, 'flag'); for (const s of [-1, 1]) box(x + s * .95 - .36, f - 2, z0 + 1.6, x + s * .95 + .36, f + .34, z1 - 1.6, 'flag'); box(x + 1.25, f - 2, z0 + 1.6, x + 2.1, f - .1, z1 - 1.6, 'flag');
+  const iron = { sky: 0, tint: [.34, .32, .3] }, gb = new Batch(); for (let z = z0 + .3; z < z1; z += .46) { beam(gb, [x, f + .5, z], [x, top + .1, z], .045, .045, 6, iron); beam(gb, [x - .02, f + 1.7, z], [x + .02, f + 1.8, z], .06, .06, 6, iron); } for (const y of [f + .74, top - .5]) beam(gb, [x, y + .05, z0], [x, y + .05, z1], .055, .055, 4, iron); GATE.geo = gb.geo(); boxes.push(GATE.box = { x0: x - .3, x1: x + .3, y0: f - 2, y1: f + 11, z0, z1 });
   const [tx, ty, tz] = VT, g = ty - 1.55; disc(tx, tz, 3.1, g - 1, g + .3, 'flag'); disc(tx, tz, 2.3, g - 1, g + .55, 'flag'); box(tx - .62, g + .5, tz - 1.35, tx + .62, ty, tz + 1.35, 'carved', { fit: 3, k: 1.2 }); box(tx - .74, ty - .14, tz - 1.5, tx + .74, ty, tz + 1.5, 'flag');
   for (const [a, c] of [[-4.4, -5.6], [-4.4, 5.6], [6.8, -5.2], [6.8, 5.2]]) { const y = cave(tx + a, tz + c)[1]; beam(B('rock'), [tx + a, y - .2, tz + c], [tx + a, y + .9, tz + c], .26, .14, 6, { sky: 0 }); beam(B('rock'), [tx + a, y + .85, tz + c], [tx + a, y + 1.1, tz + c], .2, .5, 8, { sky: 0 }); posts.push({ x: tx + a, z: tz + c, r: .5, y0: y - 1, y1: y + 1.1 }); FIRES.push([tx + a, y + 1.5, tz + c, 2, 1]); const l = { x: tx + a, y: y + 2.2, z: tz + c, r: 15, c: BLOOD, g: 1.9, g0: 1.9, keep: 1 }; LIGHTS.push(l); VLIGHTS.push(l); } { const l = { x: tx, y: ty + 2.6, z: tz, r: 11, c: BLOOD, g: 1.5, g0: 1.5, keep: 1 }; LIGHTS.push(l); VLIGHTS.push(l); }
   quad(B('sigilR'), [tx + 10.4, g + 1.8, tz - 3], [tx + 10.4, g + 1.8, tz + 3], [tx + 10.4, g + 7.8, tz + 3], [tx + 10.4, g + 7.8, tz - 3], [[0, 0], [1, 0], [1, 1], [0, 1]], { tint: [.8, .8, .8], sky: 0, n: [-1, 0, 0] });
 }
 // The crowd: a ring round the table with a gap towards the bars, so that you see what they are looking at. The first one leads.
-const CROWD = [[VT[0] + 1.35, VT[2]], ...[[1.5, -3.1], [1.9, 2.9], [2.5, -1.9], [3.1, 2.1]].map(([a, c]) => [BARX + a, VT[2] + c])]; for (const [r, n, gap] of [[3.7, 10, .62], [5, 13, .5], [6.4, 15, .62]]) for (let i = 0; i < n; i++) { const a = -Math.PI + gap + (i + .5) / n * (Math.PI * 2 - gap * 2) + (hash(i, r, 11) - .5) * .12, x = VT[0] + Math.cos(a) * r, z = VT[2] + Math.sin(a) * r * .92, q = cave(x, z); if (q[0] > -.8 || x < BARX + 1.6 || posts.some(p => p.y1 < 0 && p.y1 > -8 && Math.hypot(p.x - x, p.z - z) < .8 && p.r < 1)) continue; CROWD.push([x, z]); }
+const CROWD = [[VT[0] + 1.35, VT[2]], ...[[1.5, -3.1], [1.9, 2.9], [2.5, -1.9], [3.1, 2.1]].map(([a, c]) => [BARX + a, VT[2] + c])]; for (const [r, n, gap] of [[3.8, 8, .66], [5.1, 11, .52], [6.4, 13, .62]]) for (let i = 0; i < n; i++) { const a = -Math.PI + gap + (i + .5) / n * (Math.PI * 2 - gap * 2) + (hash(i, r, 11) - .5) * .12, x = VT[0] + Math.cos(a) * r, z = VT[2] + Math.sin(a) * r * .92, q = cave(x, z); if (q[0] > -.8 || x < BARX + 1.6 || posts.some(p => p.y1 < 0 && p.y1 > -8 && Math.hypot(p.x - x, p.z - z) < .8 && p.r < 1)) continue; CROWD.push([x, z]); }
 const CROWD3 = CROWD.map(([x, z], i) => [x, i ? cave(x, z)[1] : VT[1] - 1, z]);
 
 /* ---------- dead trees and reeds ---------- */
@@ -117,11 +118,11 @@ const SPOTS = {};
 const LV = {
   n: 3, name: 'The Green Below', enter: 'Step out of the portal', intro: 'Level 3. There is less light here. The goblins are braver, and far below, voices are singing.',
   start: [-50, 64.5, -.75], cam: [11.6, 2.1, 25.6, .06, -.12], mood: 0, lamp: true, lampC: [.55, .95, .5], flame: 0x7dff8a, creatures: true, fight: true, ambIn: [.045, .12, .068], fountains: FOUNT,
-  vigil: { table: VT, turn: Math.PI / 2, crowd: CROWD3, bars: [BARX, -51, -7.4], near: 8, far: 17, lights: VLIGHTS }, still: p => p.y < -3 && p.x > 5 && p.z < -36,
+  vigil: { table: VT, turn: Math.PI / 2, crowd: CROWD3, bars: [BARX, -51, -7.4], near: 8, far: 17, lights: VLIGHTS, gate: GATE }, still: p => p.y < -3 && p.x > 5 && p.z < -36,
   signs: [[14, 62.6, 'A veil of light. You can walk through it.'], [-28, 49, 'A veil of light. You can walk through it.']],
-  cap: 14, top: 14.5, out: (x, z) => Math.abs(x) > 73 || z > 80 || z < -70,
-  solid(x, z, y) { if (y > 13.5) return false; const c = cave(x, z); return c[0] < 0 && c[2] - y < 2.3; },
-  roof: (x, z) => { const c = cave(x, z); return c[0] < 0 ? c[2] : 99; }, floor: (x, z) => cave(x, z)[1],
+  cap: 14, top: 14.5, out: (x, z) => Math.abs(x) > 73 || z > 80 || z < (Math.hypot(x - PIT.x, z - PIT.z) < PIT.r ? -99.5 : -70),
+  solid(x, z, y) { if (y > 13.5) return false; const c = cave(x, z); return c[0] < 0 && (c[2] - y < 2.3 || (c[0] > -.8 && x > BARX && x < 50 && z < -38)); },
+  roof: (x, z) => { const c = cave(x, z); return c[0] < 0 ? pit(x, z) ? Math.min(c[2], 15.4) : c[2] : 99; }, floor: (x, z) => cave(x, z)[1],
   inside: p => underTemple(p.x, p.z, p.y) ? 1 : 0, surf: p => underTemple(p.x, p.z, p.y) || Math.abs(p.y - groundH(p.x, p.z)) > .05 ? 'stone' : surfaceAt(p.x, p.z),
   brook: p => Math.max(0, ...FOUNT.map(q => clamp(1 - Math.hypot(p.x - q[0], p.z - q[2]) / 16))) * .6,
   mist: () => { const q = OPEN[rnd() * OPEN.length | 0], t = rnd(); return [lerp(q[0], q[2], t) + range(-4, 4), lerp(q[1], q[3], t) + range(-4, 4)]; },
