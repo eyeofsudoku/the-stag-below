@@ -307,6 +307,8 @@ const snd = (() => {
     else if (kind === 'bar') { rasp(to, t, .38, 700, 1.4, .22); boom(to, t + .4, 120, .22, .6, .5, 'triangle'); rasp(to, t + .4, .1, 900, 1.2, .8); boom(to, t + .52, 170, .1, .3, .6, 'triangle'); rasp(to, t + .52, .06, 2600, 5, .35); }
     else if (kind === 'bang') { boom(to, t, 105, .3, .7, .5); rasp(to, t, .12, 420, 1, .9); rasp(to, t + .03, .06, 1900, 4, .25); } // someone against it from inside
     else if (kind === 'knock') { boom(to, t, 176, .16, .8, .78); rasp(to, t, .05, 620, 1.6, .9); boom(to, t, 88, .24, .5, .7); }
+    else if (kind === 'twig') { rasp(to, t, .035, 1900, 2.2, .9); rasp(to, t + .055, .03, 2600, 3, .6); rasp(to, t + .1, .3, 900, .8, .12); boom(to, t, 310, .05, .25, .6, 'triangle'); }
+    else if (kind === 'rub') { const s = A.createBufferSource(), b = A.createBiquadFilter(), v = A.createGain(); s.buffer = nb; b.type = 'bandpass'; b.Q.value = .8; b.frequency.setValueAtTime(420, t); b.frequency.linearRampToValueAtTime(900, t + .35); b.frequency.linearRampToValueAtTime(480, t + .8); v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(.5, t + .3); v.gain.linearRampToValueAtTime(0, t + .85); s.connect(b).connect(v).connect(to); s.start(t, Math.random() * 2, .9); }
     else if (kind === 'breath') { rasp(to, t, .4, 1500, 1.2, .5); rasp(to, t + .06, .3, 2600, 1.5, .25); } };
   S.foot = (g, pan) => { if (A && g > .01) S.clip('stone', g, .35, .82, pan); };
   // Screams behind the door: one recording (screams.mp3, CC0: see README). Not S.scream, the far one of level 4. The door takes the highs away; closer to it you hear more of them.

@@ -1,4 +1,4 @@
-// escape.js: the first scare. Three robed figures stand in the temple court, bent over something. You come in, one of them turns, and they run for the side door and slam it.
+// escape.js: the first scare. Three robed figures stand in the temple court, busy with something on the floor: one kneels and wipes, one searches the ground, one talks. You come near, one of them turns, and they run for the side door and slam it.
 // It happens once in every game. The door stays shut afterwards, and nothing you could need lies behind it. The place of the door is DOOR in world.js.
 TEX.plank = makeTex(64, 64, (x, y) => { const p = x >> 4, e = x & 15, g = tn(x * 2, y / 5, 4, 811 + p) * .6 + tn(x * 4, y / 2, 8, 815) * .4, d = e === 0 || e === 15 ? .3 : 1, nail = (y % 32 === 6 || y % 32 === 25) && (e === 5 || e === 10) ? .35 : 1; return scl([112, 88, 66], (.5 + g * .75) * d * nail * (.86 + hash(p, 3, 816) * .28)); });
 if (!MAT.plank) MAT.plank = mat(TEX.plank, { double: 1 });
@@ -71,29 +71,31 @@ function makeEscape(C) {
 
   /* the three */
   const WAY = [[-3.2, -26], [-5.4, -29.2], [-7.6, -32.2], [X, -34.8], [X, -39], [X, -43.4]], N = 3;
-  const who = [[-1.0, -23.55, .5, 1.02], [-2.5, -22.2, .64, .97], [-.55, -21.95, .82, 1.06]].map(([x, z, late, tall], i) => { const S = WITCH.make(i === 2 ? 'cantor' : 'singer', { scale: tall }); S.face(0); S.o.head.rotation.order = 'YXZ'; S.tone.value.set(1.25, .66, .28); S.lamp.visible = false; scene.add(S.G);
+  const who = [[-1.15, -23.85, .55, 1.02, 'talk', .25], [-2.35, -22.55, 1.0, .97, 'wipe', 0], [-.45, -22.0, .8, 1.06, 'search', -.5]].map(([x, z, late, tall, does, off], i) => { const S = WITCH.make(i === 2 ? 'cantor' : 'singer', { scale: tall }); S.face(0); S.o.head.rotation.order = 'YXZ'; S.tone.value.set(1.25, .66, .28); S.lamp.visible = false; scene.add(S.G);
     const side = (i - 1) * .5, pts = [[x, z], ...WAY.map(([a, b], k) => [a + (k < 3 ? side : side * .5) * (k > 4 ? 2.4 : 1), b + (k < 2 ? side * .5 : k === 5 ? side : 0)])], len = [0]; for (let k = 1; k < pts.length; k++) len.push(len[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
-    return { S, i, x, z, late, tall, pts, len, home: Math.atan2(POOL[0] - x, POOL[1] - z), hip: S.o.hip.position.y, d: 0, v: 0, ph: i * .37, yaw: 0, hy: 0, k: 0, foot: 0, in: false }; });
+    return { S, i, x, z, late, tall, does, up: 0, pts, len, home: Math.atan2(POOL[0] - x, POOL[1] - z) + off, hip: S.o.hip.position.y, d: 0, v: 0, ph: i * .37, yaw: 0, hy: 0, k: 0, foot: 0, in: false }; });
   const along = (f, d) => { let i = 0; while (i < f.len.length - 2 && d > f.len[i + 1]) i++; const t = clamp((d - f.len[i]) / (f.len[i + 1] - f.len[i])), a = f.pts[i], b = f.pts[i + 1]; return [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]; };
   const stepY = z => z > -31.35 ? 2 : z < -32.95 ? 3 : 2 + smooth((-31.35 - z) / 1.6); // up the steps in one go
   const show = v => who.forEach(f => { f.S.G.visible = v; });
 
   // away: shut, waiting until you are far enough off to be set up. wait: they stand there. run, shut, scream, still, over.
-  let st = null, t = 0, open = 0, swing = 0, shake = 0, voice = null, bang = [], knocks = 0, light = 0; const dd = () => Math.hypot(P.x - X, P.z - FRONT, (P.y - DY) * .7);
+  let st = null, t = 0, open = 0, swing = 0, shake = 0, voice = null, bang = [], knocks = 0, light = 0, watched = 0, wiped = 0; const dd = () => Math.hypot(P.x - X, P.z - FRONT, (P.y - DY) * .7);
   const ear = (x, z) => { const a = x - P.x, b = z - P.z, d = Math.hypot(a, b) || 1; return { pan: (a * Math.cos(P.yaw) - b * Math.sin(P.yaw)) / d * .75 * Math.min(1, d / 3), d }; };
   const loud = (d, near, far) => clamp(1 - (d - near) / (far - near)) ** 1.6;
   const go = (s) => { st = s; t = 0; };
-  function reset() { who.forEach(f => { f.d = f.v = f.k = 0; f.in = false; }); show(true); open = 1; go('wait'); }
+  function reset() { who.forEach(f => { f.d = f.v = f.k = f.up = 0; f.in = false; }); show(true); open = 1; watched = 0; go('wait'); }
+  // the cloth on the wet stone, one soft rub for every round of the arm
+  function work(dt) { wiped += dt; const len = MOVES.sec('wipe') / 4; if (wiped > len) { wiped %= len; const f = who[1], e = ear(f.S.G.position.x, f.S.G.position.z); snd.door('rub', .32 * loud(e.d, 2, 20), e.pan); } }
   function start() { go('run'); snd.loadScreams(); snd.hushTune(60); C.crows(); const e = ear(...POOL); snd.door('breath', .5 * loud(e.d, 4, 30), e.pan); if (!C.ev.has('d')) C.emit('d'); }
   function place(f, dt, T) {
     const o = f.S.o, [x, z] = along(f, f.d), y = st === 'wait' || f.d < .05 ? groundH(x, z) : stepY(z), G = f.S.G, first = f.i === 0;
-    // bent over the thing on the floor
-    const stand = () => { const br = Math.sin(T * 1.5 + f.i * 2), s = [.62, .46, .54][f.i]; o.hip.rotation.set(.12, 0, 0); o.chest.rotation.set(s + br * .02, 0, (f.i - 1) * .05); o.head.rotation.set(.34 + br * .03, Math.sin(T * .5 + f.i * 2) * .1, 0); [o.ulR, o.ulL].forEach((u, k) => u.rotation.set(-.24 + k * .1, 0, k ? .05 : -.05)); [o.llR, o.llL].forEach(u => u.rotation.set(.16, 0, 0)); [[o.upR, o.loR, -1], [o.upL, o.loL, 1]].forEach(([u, l, k]) => { u.rotation.set(-.62 - s * .5, 0, k * .06); l.rotation.set(-.55 + br * .04, 0, 0); }); };
-    stand(); let up = -.015;
-    if (st === 'run' && f.k < .6) { const look = smooth((t - (first ? .05 : .28)) / .28), a = Math.atan2(P.x - x, P.z - z) - f.home, n = Math.atan2(Math.sin(a), Math.cos(a)); o.chest.rotation.x *= 1 - look; o.chest.rotation.y = clamp(n * .35, -.6, .6) * look; o.head.rotation.x = lerp(o.head.rotation.x, 0, look); o.head.rotation.y = clamp(n * .6, -1.25, 1.25) * look; if (look > .4) f.S.face(1); }
+    // busy with the black stuff; when they notice you they straighten up first, and the kneeling one takes longest
+    const h = MOVES.put(o, f.does, T / MOVES.sec(f.does) + f.i * .31); let hx = h[0], up = h[1], hz = h[2];
+    if (st === 'run') { f.up = clamp((t - [.05, .3, .22][f.i]) / [.4, .75, .5][f.i]); const k = smooth(f.up), s = MOVES.put(o, 'stand', T / 6, { mix: k }); hx = lerp(hx, s[0], k); up = lerp(up, s[1], k); hz = lerp(hz, s[2], k);
+      const look = k * (1 - f.k), a = Math.atan2(P.x - x, P.z - z) - f.home, n = Math.atan2(Math.sin(a), Math.cos(a)); if (look > .001) { o.chest.rotateY(clamp(n * .35, -.6, .6) * look); o.head.rotateY(clamp(n * .6, -1.25, 1.25) * look); } if (look > .4) f.S.face(1); }
     if (f.k > 0) { const i = f.i, amp = 1.17; up = lerp(up, MOVES.run(o, i, f.ph, amp, f.k), f.k); o.hip.rotateX(.13 * f.k); if (first && f.d > 9 && f.d < 15) o.head.rotateY(Math.sin(clamp((f.d - 9) / 6) * Math.PI) * -1.0); }
-    const nx = along(f, f.d + .5), want = f.k > 0 && f.d < f.len.at(-1) - .3 ? Math.atan2(nx[0] - x, nx[1] - z) : f.k > 0 ? f.yaw : f.home; if (f.k > 0) { const a = Math.atan2(Math.sin(want - f.yaw), Math.cos(want - f.yaw)); f.yaw += a * Math.min(1, dt * 9); } else f.yaw = f.home;
-    o.hip.position.y = f.hip + up; G.position.set(x, y, z); G.rotation.y = f.yaw; f.S.sync();
+    hx *= 1 - f.k; hz *= 1 - f.k; const nx = along(f, f.d + .5), want = f.k > 0 && f.d < f.len.at(-1) - .3 ? Math.atan2(nx[0] - x, nx[1] - z) : f.k > 0 ? f.yaw : f.home; if (f.k > 0) { const a = Math.atan2(Math.sin(want - f.yaw), Math.cos(want - f.yaw)); f.yaw += a * Math.min(1, dt * 9); } else f.yaw = f.home;
+    o.hip.position.y = f.hip + up; const c = Math.cos(f.yaw), s = Math.sin(f.yaw); G.position.set(x + (hx * c + hz * s) * f.tall, y, z + (hz * c - hx * s) * f.tall); G.rotation.y = f.yaw; f.S.sync();
   }
   function runners(dt, T) { let last = 0; for (const f of who) { if (t > f.late) { f.k = Math.min(1, f.k + dt * 4.5); const gap = Math.hypot(P.x - f.S.G.position.x, P.z - f.S.G.position.z); f.v = Math.min(7.4 - f.i * .1 + 5 * clamp((7 - gap) / 5), f.v + dt * 17); /* always faster than you */ f.d = Math.min(f.len.at(-1), f.d + f.v * dt); const stride = MOVES.len(f.i) * 1.22, was = f.ph; f.ph += f.v * dt / stride; if (Math.floor(was * 2) !== Math.floor(f.ph * 2) && f.d < f.len.at(-1)) { const e = ear(f.S.G.position.x, f.S.G.position.z); snd.foot(.5 * loud(e.d, 2, 34), e.pan); } } place(f, dt, T); if (along(f, f.d)[1] < -40.9) last++; } return last === N; }
   const puff = () => dust.forEach(q => { q.t = 0; q.s.visible = true; });
@@ -105,7 +107,7 @@ function makeEscape(C) {
     else if (st === 'wait') {
       if (far < 34) who.forEach(f => place(f, dt, T)); if (far < 45) snd.loadScreams();
       const a = Math.atan2(POOL[0] - P.x, POOL[1] - P.z), face = Math.cos(a - (P.yaw + Math.PI)); // 1 when you look straight at them
-      if (play) { if (C.under() || P.z < -33 || D < 12) { show(false); open = 0; go('away'); } else if (P.y < 9 && (P.z < -10.2 && far < 11 && face > .8 || far < 7)) start(); }
+      if (play) { if (C.under() || P.z < -33 || D < 12) { show(false); open = 0; go('away'); } else if (P.y < 9 && (P.z < -10.2 && far < 9.2 && face > .6 || far < 7 || (watched += far < 12.5 && P.z < -10.2 && face > .85 ? dt : 0) > 6)) start(); if (play && far < 20) work(dt); }
     } else if (st === 'run') { if (runners(dt, T) || t > 7) { if (!swing) swing = .001; } if (swing) { swing += dt; open = 1 - Math.min(1, swing / .3) ** 2.2; if (swing >= .3) { swing = 0; open = 0; shake = 1; snd.door('slam', 1.15 * loud(e.d, 3, 60), e.pan); puff(); show(false); bang = []; go('shut'); } } }
     else if (st === 'shut') { if (t > .95 && !knocks) { knocks = 1; snd.door('bar', .8 * loud(e.d, 2, 40), e.pan); } if (t > 3.1 && (snd.screamsReady() || t > 9)) { knocks = 0; voice = snd.wail(); bang = voice ? [1.4, 1.75, 2, 5.9, 6.2, 6.4, 9.4, 9.65, 9.85] : []; go('scream'); } }
     else if (st === 'scream') { const n = voice ? voice.sec : 1.5; if (voice) voice.set(.46 * Math.max(.05, loud(e.d, 3, 75)), lerp(620, 1900, clamp(1 - (e.d - 1.5) / 20))); while (bang.length && t > bang[0]) { bang.shift(); shake = .75; snd.door('bang', .36 * loud(e.d, 2, 45), e.pan); } if (t > n - .1) { if (voice) voice.stop(); voice = null; go('still'); } }
