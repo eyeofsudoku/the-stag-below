@@ -32,10 +32,10 @@ function makeTale(C) {
   const ending = then => { if (pages.has(L)) { then(); return; } pages.add(L); save(); show(L, then); };
 
   /* ---------- sounds that come and go ---------- */
-  let T0 = 0, tuneT = 2, humT = 40, knockT = 6, told = false; const line = $('line');
-  function whisper() { told = true; const w = TALE.whisper[L]; snd.whisper(w[1]); line.textContent = w[0]; line.classList.add('on'); setTimeout(() => line.classList.remove('on'), 4200); }
+  let T0 = 0, tuneT = 2, humT = 40, knockT = 6, told = false, hums = 0; const line = $('line');
+  function whisper(w = TALE.whisper[L], g) { snd.whisper(w[1], g); line.textContent = w[0]; line.classList.add('on'); setTimeout(() => line.classList.remove('on'), 4200); }
   return {
-    uses, kept, pages, page, ending, state, max: () => max, name: n => NAMES[n], once: k => { if (seen.has(k)) return false; seen.add(k); save(); return true; },
+    speak: whisper, uses, kept, pages, page, ending, state, max: () => max, name: n => NAMES[n], seen: k => seen.has(k), once: k => { if (seen.has(k)) return false; seen.add(k); save(); return true; },
     event(id, quiet, who) { if (id === 'k') take(quiet, who); },
     opened() { setTimeout(() => snd.knock(2, 'under', 1.1), 2600); },
     step(dt, T, play) {
@@ -44,8 +44,8 @@ function makeTale(C) {
       if (on && !K.mark && (tuneT -= dt) < 0 && d < 15) { tuneT = 8.5; snd.box(clamp(1.15 - d / 15)); if (LV.n > 1) C.tip('tune', TALE.ui.near, 0); }
       if (on && K.mark && (knockT -= dt) < 0 && d < 34) { knockT = 13; snd.knock(3, 'wood', .5 * clamp(1.2 - d / 34)); setTimeout(() => snd.knock(2, 'under', clamp(1.3 - d / 34)), 2700); }
       if (K && K.mark && d < 3.2) C.tip('mark', TALE.ui.mark, 0);
-      const pet = C.pet(); if (pet && (humT -= dt) < 0) { humT = 55 + Math.random() * 50; snd.hum(.9); }
-      const g = C.portal(); if (g && !told && Math.hypot(P.x - g.x, P.z - g.z) < 9 && Math.abs(P.y - g.y) < 5) whisper();
+      const pet = C.pet(); if (pet && (humT -= dt) < 0) { humT = 55 + Math.random() * 50; if (hums++ % 3 === 1) { const t = snd.hum(.9, 4 + Math.random() * 3 | 0); C.odd(t); humT += 30; } else snd.hum(.9); } // sometimes it breaks off
+      const g = C.portal(); if (g && !told && Math.hypot(P.x - g.x, P.z - g.z) < 9 && Math.abs(P.y - g.y) < 5) { told = true; whisper(); }
     },
     bar(el, pic) { const out = []; for (let n = 1; n <= max; n++) { if (kept.has(n)) { const i = pic(TALE.keep[n][1], 'x'); i.title = TALE.keep[n][0]; out.push(i); } else out.push(el('i')); } return out; },
     journal(b, el, pic, travel) {

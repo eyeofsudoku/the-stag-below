@@ -47,7 +47,7 @@ function makeCreatures(C) {
   const globs = Array.from({ length: 4 }, () => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.15, 0), new THREE.MeshBasicMaterial({ color: 0xffb040 })), h = new THREE.Sprite(fireM); h.scale.set(1.1, 1.1, 1); m.add(h); m.visible = false; scene.add(m); return { m, t: -1 }; });
   const mouth = () => [pet.G.position.x + Math.sin(pets.yaw) * .2, pet.G.position.y + .36, pet.G.position.z + Math.cos(pets.yaw) * .2];
   function spit(g) { const b = globs.find(q => q.t < 0); if (!b) return; b.a = mouth(); b.g = g; b.t = 0; b.m.visible = true; g.marked = true; pets.busy = FIGHT ? 1.5 : .9; pets.yaw = Math.atan2(g.G.position.x - pet.G.position.x, g.G.position.z - pet.G.position.z); snd.spit(); burst(...b.a, 5, 1.4, false, .25); }
-  function kill(g) { if (!g.on) return; const q = g.G.position; g.on = false; g.dying = .7; snd.sizzle(); snd.shriek(); burst(q.x, q.y + .6, q.z, 16, 3, true, .5); }
+  function kill(g) { if (!g.on) return; const q = g.G.position; if (C.last && C.last(q, stage.raid)) { g.on = false; g.slow = g.dying = 4.2; g.from = q.y; g.G.scale.setScalar(g.big); burst(q.x, q.y + .5, q.z, 5, 1, true, .5); return; } g.on = false; g.dying = .7; snd.sizzle(); snd.shriek(); burst(q.x, q.y + .6, q.z, 16, 3, true, .5); }
   // From level 3 on they run after you, round corners if they can, and strike when they reach you.
   function chase(g, q, d, dt) {
     const v = g.sp * dt, a = Math.atan2(P.x - q.x, P.z - q.z); if (g.push > 0) { g.push -= dt; const x = q.x - Math.sin(a) * dt * 5, z = q.z - Math.cos(a) * dt * 5; if (!blocked(x, z, q.y, 1) && Math.abs(floorAt(x, z, q.y) - q.y) < .5) { q.x = x; q.z = z; } return; }
@@ -73,6 +73,7 @@ function makeCreatures(C) {
   function gobStep(dt) {
     let nearest = null, nd = 99;
     for (const g of gobs) { const q = g.G.position;
+      if (g.dying > 0 && g.slow) { g.dying -= dt; const k = smooth(clamp(g.dying / 2.4)); q.y = g.from - (1 - k) * .55; g.G.scale.setScalar(g.big * (.35 + .65 * k)); let a = Math.atan2(pets.x - q.x, pets.z - q.z) - g.G.rotation.y; g.G.rotation.y += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 5); g.legs.forEach(l => { l.rotation.x = 0; }); g.arms.forEach(l => { l.rotation.x = -.2; }); g.body.rotation.z = 0; g.head.rotation.y = 0; if (Math.random() < dt * 7) burst(q.x, q.y + .7 * k, q.z, 1, .5, true, .5); if (g.dying <= 0) { g.slow = 0; g.G.visible = false; } continue; }
       if (g.dying > 0) { g.dying -= dt; g.G.scale.set(1 + (.7 - g.dying) * .4, Math.max(.02, g.dying / .7), 1 + (.7 - g.dying) * .4); g.G.rotation.y += dt * 9; if (g.dying <= 0) g.G.visible = false; continue; }
       if (!g.on) { g.G.visible = false; continue; } const s = Math.min(g.big, g.G.scale.x + dt * 2.2); g.G.scale.setScalar(s); if (g.flash > 0) { g.flash -= dt; g.G.scale.y = s * (.86 + .14 * Math.cos(g.flash * 40)); } g.G.rotation.y = Math.atan2(P.x - q.x, P.z - q.z); if ((g.wait -= dt) > 0) continue;
       const d = Math.hypot(P.x - q.x, P.z - q.z); if (d < nd && !g.marked) { nd = d; nearest = g; }
@@ -86,7 +87,9 @@ function makeCreatures(C) {
   function petStep(dt, foe) {
     const q = pet.G.position; pet.G.visible = pets.met || burntCell(); if (!pet.G.visible) return; if (pets.busy > 0) pets.busy -= dt;
     let tx = pets.x, tz = pets.z, ty = pets.y; const fly = C.flying(), dP = Math.hypot(P.x - pets.x, P.z - pets.z);
-    if (pets.met) {
+    const shy = pets.met && LV.shy && LV.shy(P); if (pets.odd > 0) pets.odd -= dt;
+    if (shy) { [tx, ty, tz] = shy; crumbs.length = 0; pets.shy = 1; if (Math.hypot(pets.x - tx, pets.z - tz) > 30) [pets.x, pets.y, pets.z] = shy; }
+    else if (pets.met) { if (pets.shy) { pets.shy = 0; pets.say = 5; }
       const last = crumbs[crumbs.length - 1]; if (!last || Math.hypot(last[0] - P.x, last[1] - P.y, last[2] - P.z) > .45) { crumbs.push([P.x, P.y, P.z]); if (crumbs.length > 60) crumbs.shift(); }
       // Beside you and a little ahead, where you can see it. In tight places it falls in behind.
       const guard = foe || storm > .3, a = guard && foe ? Math.atan2(foe.G.position.x - P.x, foe.G.position.z - P.z) + .5 : P.yaw + Math.PI + (storm > .3 ? .42 : .46), r = storm > .3 ? 2.35 : 3.3; let sx = P.x + Math.sin(a) * r, sz = P.z + Math.cos(a) * r, sy = fly ? P.y : clearLine(sx, sz);
@@ -98,18 +101,19 @@ function makeCreatures(C) {
     if (!fly) { const f = floorAt(pets.x, pets.z, Math.max(pets.y, ty) + .3); ty = f > -20 ? f : ty; } pets.y += (ty - pets.y) * Math.min(1, dt * (fly ? 5 : 12));
     const moving = pets.spd > .5, want = moving ? Math.atan2(dx, dz) : foe ? Math.atan2(foe.G.position.x - pets.x, foe.G.position.z - pets.z) : Math.atan2(P.x - pets.x, P.z - pets.z); let da = want - pets.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); if (pets.busy <= 0) pets.yaw += da * Math.min(1, dt * 8);
     pets.hop += dt * (moving ? 5 + pets.spd * 1.6 : 0); const h = moving && !fly ? Math.abs(Math.sin(pets.hop)) : 0, shield = clamp(dome); q.set(pets.x, pets.y + h * .16 + (fly ? .7 + Math.sin(T * 3) * .12 : 0) + shield * .06, pets.z); pet.G.rotation.y = pets.yaw;
-    const br = Math.sin(T * 2.6); pet.body.rotation.x = moving ? .28 : .04; pet.body.scale.set(1 + br * .015, 1 - h * .06 + br * .02, 1); pet.head.rotation.x = (moving ? -.25 : clamp((P.y + 1.4 - pets.y) / Math.max(1, dP) * -.35, -.5, .2)) - Math.max(0, pets.busy - .4) * 1.4; pet.head.rotation.z = !moving && Math.sin(T * .35) > .6 ? .28 * Math.sin(T * .35) : 0; { const w = C.bow(); if (w > .02) { pet.body.rotation.x += w * .75; pet.head.rotation.x += w * .5; } } pet.head.rotation.y = !moving && dP > 3.5 ? Math.sin(T * .7) * .5 : 0;
-    const tw = Math.max(0, Math.sin(T * 1.7)) ** 24 * .5; pet.ears.forEach((e, i) => { const s = i ? 1 : -1; e.rotation.z = s * ((fly ? Math.sin(T * 26) * .7 : moving ? -.25 + h * .5 : .04) + tw * (i ? 1 : 0) + shield * .35); e.rotation.y = s * (moving ? .5 : .12); });
-    pet.arms.forEach((a, i) => { a.rotation.x = shield > .1 ? -2.6 * shield + Math.sin(T * 9 + i) * .08 : moving ? Math.sin(pets.hop + i * 3.14) * .7 : -.15 + br * .05; a.rotation.z = shield * (i ? .4 : -.4); }); pet.legs.forEach((a, i) => { a.rotation.x = moving ? Math.sin(pets.hop + i * .6) * .9 : 0; }); pet.tail.rotation.y = Math.sin(T * (moving ? 7 : 2.2)) * .5; pet.tail.rotation.x = fly ? -.5 : 0;
+    const od = pets.oddK = (pets.oddK || 0) + ((pets.odd > 0 && !foe && !moving && storm < .2 ? 1 : 0) - (pets.oddK || 0)) * Math.min(1, dt * 4), flat = Math.max(od, shy ? .8 : 0);
+    const br = Math.sin(T * 2.6); pet.body.rotation.x = moving ? .28 : .04; pet.body.scale.set(1 + br * .015, 1 - h * .06 + br * .02, 1); pet.head.rotation.x = (moving ? -.25 : clamp((P.y + 1.4 - pets.y) / Math.max(1, dP) * -.35, -.5, .2)) - Math.max(0, pets.busy - .4) * 1.4; pet.head.rotation.z = !moving && Math.sin(T * .35) > .6 ? .28 * Math.sin(T * .35) : 0; { const w = C.bow(); if (w > .02) { pet.body.rotation.x += w * .75; pet.head.rotation.x += w * .5; } } pet.head.rotation.y = !moving && dP > 3.5 && !shy ? Math.sin(T * .7) * .5 * (1 - od) : 0; if (od > .01) { pet.head.rotation.x = lerp(pet.head.rotation.x, pets.up ? -1.05 : .55, od); pet.head.rotation.z *= 1 - od; }
+    const tw = Math.max(0, Math.sin(T * 1.7)) ** 24 * .5; pet.ears.forEach((e, i) => { const s = i ? 1 : -1; e.rotation.z = s * ((fly ? Math.sin(T * 26) * .7 : moving ? -.25 + h * .5 : .04) + tw * (i ? 1 : 0) + shield * .35 - flat * .55); e.rotation.y = s * (moving ? .5 : .12 + flat * .5); });
+    pet.arms.forEach((a, i) => { a.rotation.x = shield > .1 ? -2.6 * shield + Math.sin(T * 9 + i) * .08 : moving ? Math.sin(pets.hop + i * 3.14) * .7 : -.15 + br * .05; a.rotation.z = shield * (i ? .4 : -.4); }); pet.legs.forEach((a, i) => { a.rotation.x = moving ? Math.sin(pets.hop + i * .6) * .9 : 0; }); pet.tail.rotation.y = Math.sin(T * (moving ? 7 : 2.2)) * .5 * (1 - flat); pet.tail.rotation.x = fly ? -.5 : 0;
     Object.assign(petLight, { x: q.x, y: q.y + .5, z: q.z });
     { const b = (T * .31 + Math.sin(T * .13)) % 1; pet.eyes.scale.y = foe ? .72 : b > .965 ? .1 : 1; } // narrows its eyes at goblins, and blinks
-    if (pets.met && (pets.say -= dt) < 0) { pets.say = 14 + Math.random() * 22; if (!foe && storm < .2) snd.chirp(0); }
+    if (pets.met && (pets.say -= dt) < 0) { pets.say = 14 + Math.random() * 22; if (!foe && storm < .2 && !shy && !(pets.odd > 0)) snd.chirp(0); }
   }
   const burntCell = () => LV.cry && C.burnt.has(10);
   function meet() { pets.met = true; meetT = 1; snd.befriend(); snd.chirp(2); C.say('The gremlin follows you'); C.toast('It has stopped crying. It will not leave your side.'); burst(pets.x, pets.y + .6, pets.z, 12, 1.6, false, .3); raidT = 28; stormT = 34; C.save(); }
 
   return {
-    storm: () => storm, pets, gobs, far, mate: mateStep, targets: () => far.length ? gobs.concat(far) : gobs, share: () => ({ pet: [pets.x, pet.G.position.y, pets.z, pets.yaw, pets.met ? 1 : 0], dome, gobs: gobs.map((g, i) => [i, g.G.position.x, g.G.position.y, g.G.position.z, g.G.rotation.y, g.hp, g.big]).filter((q, i) => gobs[i].on) }), raid, burst, kill, soon(t) { raidT = Math.min(raidT, t); },
+    storm: () => storm, odd(s, up) { pets.odd = s; pets.up = up; pets.say = s + 12; }, pets, gobs, far, mate: mateStep, targets: () => far.length ? gobs.concat(far) : gobs, share: () => ({ pet: [pets.x, pet.G.position.y, pets.z, pets.yaw, pets.met ? 1 : 0], dome, gobs: gobs.map((g, i) => [i, g.G.position.x, g.G.position.y, g.G.position.z, g.G.rotation.y, g.hp, g.big]).filter((q, i) => gobs[i].on) }), raid, burst, kill, soon(t) { raidT = Math.min(raidT, t); },
     hurt(g) { if (!g.on) return; if (g.far) { g.flash = .3; snd.sizzle(); C.hitFar(g.id); return; } if (--g.hp <= 0) kill(g); else { g.flash = .3; g.push = .22; snd.sizzle(); } }, dome: () => dome, shown(v) { const was = pet.G.visible; pet.G.visible = v; return was; }, calm: () => pets.met && storm < .2 && !gobs.some(g => g.on), startStorm: () => { if (!pets.met || stormOn > 0) return; stormOn = 24; snd.chirp(1); snd.dome(); },
     opened(id) { if (id === 10) { freed = true; snd.chirp(0); C.tip('cell', 'Two eyes look up at you.', 0); } },
     found(n) { if (n === 'The goblin fires' && pets.met) raidT = Math.min(raidT, 2.5); else if (n === 'The goblin fires') C.toast('The fire is warm. Nobody is home.'); },

@@ -54,7 +54,7 @@ function makeNet(C) {
     if (!mate.hi) return;
     if (m.t === 'p') {
       const p = m.p || [], f = num(m.f, 0, 1023) | 0, a = { x: num(p[0], -90, 90), y: num(p[1], -60, 60), z: num(p[2], -100, 110), yaw: num(p[3], -1e4, 1e4), pitch: num(p[4], -1.6, 1.6) }, had = mate.done, rd = mate.ready; mate.at = a; Object.assign(mate, { play: !!(f & 1), fly: !!(f & 2), air: !!(f & 4), lamp: !!(f & 8), begun: !!(f & 16), done: !!(f & 32), ready: !!(f & 64), away: !!(f & 128) });
-      mate.dome = num(m.d, 0, 1); mate.pet = Array.isArray(m.c) ? m.c.slice(0, 5).map(v => num(v, -1e4, 1e4)) : null; mate.gobs = Array.isArray(m.g) ? m.g.slice(0, 5).filter(Array.isArray).map(q => [num(q[0], 0, 4) | 0, num(q[1], -90, 90), num(q[2], -60, 60), num(q[3], -100, 110), num(q[4], -1e4, 1e4), num(q[5], 0, 9), num(q[6], .3, 2)]) : [];
+      mate.dome = num(m.d, 0, 1); mate.touch = num(m.s, 0, 1); mate.pet = Array.isArray(m.c) ? m.c.slice(0, 5).map(v => num(v, -1e4, 1e4)) : null; mate.gobs = Array.isArray(m.g) ? m.g.slice(0, 5).filter(Array.isArray).map(q => [num(q[0], 0, 4) | 0, num(q[1], -90, 90), num(q[2], -60, 60), num(q[3], -100, 110), num(q[4], -1e4, 1e4), num(q[5], 0, 9), num(q[6], .3, 2)]) : [];
       if (!had && mate.done) { C.toast(`${other()} went through the portal.`); snd.portal(); } if (had !== mate.done || rd !== mate.ready) C.changed();
       if (fresh && mate.begun && C.begun()) { fresh = false; beside(); }
     } else if (['loc', 'items', 'burnt', 'ev'].includes(m.t)) learn(m.t, [m.i]);
@@ -67,7 +67,7 @@ function makeNet(C) {
     if (!live) return; if (Date.now() - heard > 20000) { const c = con; lost(); if (c) try { c.close(); } catch (e) {} return; } if (!mate.hi) return; const q = C.pose(), r = v => Math.round(v * 100) / 100;
     for (const k in known) for (const i of sets[k]) if (!known[k].has(i)) { known[k].add(i); send({ t: k, i }); }
     if (C.gift() !== giftOut) { giftOut = C.gift(); send({ t: 'gift', n: giftOut }); }
-    send({ t: 'p', p: [q.x, q.y, q.z, q.yaw, q.pitch].map(r), f: (q.play ? 1 : 0) | (q.fly ? 2 : 0) | (q.air ? 4 : 0) | (q.lamp ? 8 : 0) | (q.begun ? 16 : 0) | (q.done ? 32 : 0) | (ready ? 64 : 0) | (document.hidden ? 128 : 0), d: q.share ? r(q.share.dome) : 0, c: q.share && q.share.pet.map(r), g: q.share ? q.share.gobs.map(a => a.map(r)) : [] });
+    send({ t: 'p', s: r(q.touch || 0), p: [q.x, q.y, q.z, q.yaw, q.pitch].map(r), f: (q.play ? 1 : 0) | (q.fly ? 2 : 0) | (q.air ? 4 : 0) | (q.lamp ? 8 : 0) | (q.begun ? 16 : 0) | (q.done ? 32 : 0) | (ready ? 64 : 0) | (document.hidden ? 128 : 0), d: q.share ? r(q.share.dome) : 0, c: q.share && q.share.pet.map(r), g: q.share ? q.share.gobs.map(a => a.map(r)) : [] });
   }, 100);
   addEventListener('pagehide', () => { if (peer) peer.destroy(); });
 
@@ -78,7 +78,7 @@ function makeNet(C) {
   function step(dt, T) {
     const on = live && mate && mate.hi && mate.at && mate.begun && hero; if (hero) hero.G.visible = !!on; light.y = -99; if (!on) { tag.hidden = true; C.mateStep(dt, null); return; }
     const a = mate.at, s = mate.s || (mate.s = { ...a, spd: 0 }), e = 1 - Math.exp(-dt * 10), ox = s.x, oz = s.z; if (Math.hypot(a.x - s.x, a.y - s.y, a.z - s.z) > 9) Object.assign(s, a); s.x += (a.x - s.x) * e; s.y += (a.y - s.y) * e; s.z += (a.z - s.z) * e; s.pitch += (a.pitch - s.pitch) * e; s.yaw += Math.atan2(Math.sin(a.yaw - s.yaw), Math.cos(a.yaw - s.yaw)) * e;
-    const v = Math.min(12, Math.hypot(s.x - ox, s.z - oz) / Math.max(dt, .001)); s.spd += (v - s.spd) * Math.min(1, dt * 8); mate.point = Math.max(0, (mate.point || 0) - dt * 1.4); hero.G.position.set(s.x, s.y, s.z); hero.G.rotation.y = s.yaw + Math.PI; hero.pose(dt, T, { spd: s.spd < .25 ? 0 : s.spd, air: mate.air, fly: mate.fly, pitch: s.pitch, lamp: mate.lamp, point: mate.point });
+    const v = Math.min(12, Math.hypot(s.x - ox, s.z - oz) / Math.max(dt, .001)); s.spd += (v - s.spd) * Math.min(1, dt * 8); mate.point = Math.max(0, (mate.point || 0) - dt * 1.4); hero.G.position.set(s.x, s.y, s.z); hero.G.rotation.y = s.yaw + Math.PI; hero.long(mate.touch || 0); hero.pose(dt, T, { spd: s.spd < .25 ? 0 : s.spd, air: mate.air, fly: mate.fly, pitch: s.pitch, lamp: mate.lamp, point: mate.point });
     if (mate.lamp) Object.assign(light, { x: hero.hand.x, y: hero.hand.y, z: hero.hand.z, g: 1 }); else Object.assign(light, { x: s.x, y: s.y + 1.4, z: s.z, g: .28 });
     C.mateStep(dt, { x: s.x, y: s.y, z: s.z, fly: mate.fly, dome: mate.dome, pet: mate.pet, gobs: mate.gobs }); C.reveal(s.x, s.z);
     const cam = C.cam, d = cam.position.distanceTo(hero.G.position); V.set(s.x, s.y + 2.05, s.z).project(cam); const vis = V.z < 1 && Math.abs(V.x) < 1.05 && Math.abs(V.y) < 1.05 && C.playing(); tag.hidden = !vis; if (vis) { tag.style.left = (V.x * 50 + 50) + '%'; tag.style.top = (50 - V.y * 50) + '%'; const t = other() + (mate.play ? '' : ' (resting)') + (d > 25 ? `, ${Math.round(d / 5) * 5} m` : ''); if (tag.textContent !== t) tag.textContent = t; tag.style.opacity = d > 25 ? .75 : 1; }
@@ -97,7 +97,7 @@ function makeNet(C) {
   { const h = location.hash.slice(1).toUpperCase(); if (online && !role && /^[A-Z2-9]{5}$/.test(h)) { $('duo').open = true; $('duo-in').value = h; $('duo-note').textContent = 'You are invited. Press Join.'; } }
 
   return {
-    step, paint, mate: () => live && mate && mate.hi ? mate : null, playing: () => !!role && !!mate, guest: () => role === 'guest' && live, shot: p => send({ t: 'shot', x: p.x, y: p.y, z: p.z }), hitFar: i => send({ t: 'hit', i }), rain: () => send({ t: 'rain' }), woke: () => send({ t: 'woke' }), portal: p => send({ t: 'portal', x: p.x, y: p.y, z: p.z }), kind: () => Math.max(0, kind), marker: () => live && mate && mate.s && mate.begun ? mate.s : null,
+    step, paint, mate: () => live && mate && mate.hi ? mate : null, playing: () => !!role && !!mate, guest: () => role === 'guest' && live, seen: () => live && mate && mate.hi && mate.s && mate.begun && hero && hero.G.visible ? { x: mate.s.x, y: mate.s.y, z: mate.s.z, yaw: mate.s.yaw, pitch: mate.s.pitch, spd: mate.s.spd < .25 ? 0 : mate.s.spd, air: mate.air, fly: mate.fly, lamp: mate.lamp, kind: mate.hero, touch: mate.touch || 0 } : null, shot: p => send({ t: 'shot', x: p.x, y: p.y, z: p.z }), hitFar: i => send({ t: 'hit', i }), rain: () => send({ t: 'rain' }), woke: () => send({ t: 'woke' }), portal: p => send({ t: 'portal', x: p.x, y: p.y, z: p.z }), kind: () => Math.max(0, kind), marker: () => live && mate && mate.s && mate.begun ? mate.s : null,
     moved(level) { if (role) store({ role, code, level }); }, unready() { ready = false; },
     // What the way on says while two play: both must have passed, and both must be done choosing.
     gate() { if (!role || !mate) return null; if (!live) return Date.now() - gone > 20000 ? { text: `Go on without ${other()}`, press() { C.leaveOn(); } } : { text: `Waiting for ${other()} to come back…`, press: null };

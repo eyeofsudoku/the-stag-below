@@ -149,13 +149,14 @@ const U = {
   uFogOut: { value: new THREE.Vector3() }, uFogIn: { value: new THREE.Vector3(.02, .03, .03) }, uFar: { value: 40 },
   uAmb: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(.5, .7, .4).normalize() },
   uAmbIn: { value: new THREE.Vector3(.17, .2, .19) }, uGrade: { value: new THREE.Vector3(1, 1, 1) }, uGradeK: { value: 0 }, // a level can wash all stone and earth in one colour
+  uShade: { value: null }, uShadeM: { value: new THREE.Matrix4() }, uShadeP: { value: new THREE.Vector4(0, -99, 0, 1) }, uShadeK: { value: 0 }, // the light that throws a shadow (signs.js): distances seen from it, where it is, how far it reaches
   uLP: { value: Array.from({ length: NL }, () => new THREE.Vector4(0, -99, 0, 1)) }, uLC: { value: Array.from({ length: NL }, () => new THREE.Vector3()) }
 };
 const VS = `
 attribute vec3 tint; attribute float sky;
 uniform float uTime,uWarp,uFar,uSway,uFlow,uAddV; uniform vec2 uRes;
 uniform vec3 uAmb,uSun,uDir,uAmbIn; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}];
-varying vec3 vC; varying vec3 vT; varying float vFog; varying float vSky;
+varying vec3 vC; varying vec3 vT; varying vec3 vW; varying float vFog; varying float vSky;
 #ifdef TRI
 varying vec3 vP;
 #endif
@@ -172,6 +173,7 @@ void main(){
   #endif
   vec4 w=modelMatrix*p; n=normalize(mat3(modelMatrix)*n);
   w.x+=sin(uTime*1.1+w.x*.4+w.z*.3)*uSway*uv.y;
+  vW=w.xyz;
   vec3 l=mix(uAmbIn,uAmb*(.72+.28*n.y)+uSun*max(dot(n,uDir),0.),sky);
   for(int i=0;i<${NL};i++){ vec3 d=uLP[i].xyz-w.xyz; float r=length(d); float a=max(0.,1.-r/uLP[i].w); l+=uLC[i]*a*a*(.35+.65*max(dot(n,d/max(r,.01)),0.)); }
   vC=uAddV>.5?tint:t*min(l,vec3(1.15)); vSky=sky;
@@ -184,10 +186,16 @@ void main(){
 }`;
 const FS = `
 uniform sampler2D map; uniform vec3 uFogOut,uFogIn,uGrade; uniform float uCut,uAlpha,uGlow,uAdd,uGradeK,uRaw;
-varying vec3 vC; varying vec3 vT; varying float vFog; varying float vSky;
+uniform sampler2D uShade; uniform mat4 uShadeM; uniform vec4 uShadeP; uniform float uShadeK;
+varying vec3 vC; varying vec3 vT; varying vec3 vW; varying float vFog; varying float vSky;
 #ifdef TRI
 varying vec3 vP;
 #endif
+float shade(){
+  float d=length(vW-uShadeP.xyz),r=uShadeP.w; vec4 q=uShadeM*vec4(vW,1.); if(d>r||q.w<.05) return 0.; vec2 u=q.xy/q.w*.5+.5; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.) return 0.;
+  float s=0.,e=.0012+d*.0004; for(int i=0;i<5;i++){ vec2 o=i==0?vec2(0.):i==1?vec2(e,0.):i==2?vec2(-e,0.):i==3?vec2(0.,e):vec2(0.,-e); vec4 t=texture2D(uShade,u+o); s+=step((t.r+t.g/255.)*r+.34,d); }
+  return s*.2*min(1.,(1.-d/r)*2.6);
+}
 void main(){
   #ifdef TRI // rough stone: laid on from the side each face looks to, so that no slope can stretch it
     vec3 a=pow(abs(normalize(cross(dFdx(vP),dFdy(vP))))+.001,vec3(6.)); a/=a.x+a.y+a.z; vec3 q=vP/2.3;
@@ -198,6 +206,7 @@ void main(){
   if(t.a<uCut) discard;
   t.rgb=mix(t.rgb,dot(t.rgb,vec3(.34,.42,.24))*uGrade,uGradeK*(1.-uRaw));
   vec3 c=t.rgb*vC*mix(1.75,1.,uGlow);
+  if(uShadeK>.01&&uGlow<.5) c*=1.-.68*uShadeK*shade();
   if(uAdd>.5){ gl_FragColor=vec4(t.rgb*vC*(1.-vFog)*1.5,1.); return; }
   gl_FragColor=vec4(mix(c,mix(uFogIn,uFogOut,vSky),vFog),uAlpha*mix(1.,t.a,step(uCut,.001)));
 }`;
