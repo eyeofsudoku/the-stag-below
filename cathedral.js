@@ -134,6 +134,11 @@ function buildCathedral() {
 /* ---------- what is left inside ---------- */
 const WICKS = [], CANDLE = [1.35, .70, .26], tallow = (x, y, z, h) => { beam(B('glow'), [x, y, z], [x, y + h, z], .05, .045, 5, { tint: [1, .86, .62], sky: 0 }); WICKS.push([x, y + h + .09, z]); };
 const shoal = (x, y, z, n, r, g = 1) => { for (let i = 0; i < n; i++) { const a = i * 2.4, q = r * Math.sqrt((i + .5) / n); tallow(x + Math.cos(a) * q, y, z + Math.sin(a) * q, .12 + hash(i, x * 9, 581) * .3); } lamp3(x, y + .8, z, 7.5, CANDLE, g * .85); }; // a crowd of candles with one light
+// An iron lever in the case of the organ, with thick old pipes that go up into the rock, stained black.
+const LEVER5 = [3.35, CA.LOFT + .82, CA.Z0 + 1.42]; { const [x, y, z] = LEVER5, I = k => ({ sky: 0, tint: [.125 * k, .135 * k, .14 * k] }), K = { sky: 0, tint: [.012, .012, .014] };
+  for (const s of [-1, 1]) { beam(B('cm'), [x + s * .13, y - .82, z], [x + s * .13, y + .12, z], .05, .045, 5, I(1)); } beam(B('cm'), [x, y - .82, z - .02], [x, y - .72, z - .02], .32, .30, 8, I(.8));
+  for (const [dx, r] of [[.62, .15], [1.02, .11], [-.58, .12]]) { const X = x + dx, Z = z - .12; beam(B('cm'), [X, CA.LOFT, Z], [X, CA.LOFT + 5.4, Z], r, r, 8, I(1.1)); for (const h of [.5, 1.9, 3.4]) beam(B('cm'), [X, CA.LOFT + h, Z], [X, CA.LOFT + h + .13, Z], r * 1.32, r * 1.32, 8, I(1.5)); for (let i = 0; i < 3; i++) { const q = i * 2 + dx, h = hash(i, dx * 9, 591); beam(B('cm'), [X + Math.cos(q) * r * .96, CA.LOFT + 1.95 - h * .2, Z + Math.abs(Math.sin(q)) * r * .96], [X + Math.cos(q) * r * .98, CA.LOFT + .55 + h * .9, Z + Math.abs(Math.sin(q)) * r * .98], .035, .012, 5, K); } }
+  posts.push({ x: x + .8, z: z - .12, r: .3, y0: CA.LOFT - 1, y1: CA.LOFT + 5, hid: 1 }); shoal(x - 1.15, CA.LOFT, z + .15, 5, .28, .8); }
 function furnish() {
   const { F, LOFT, GAL, HX, AX, ZL, ZC, Z1, SPR, CROWN } = CA, so = { sky: 0 }, top = F + 1.12;
   // the altar: a long block on the steps, candles that somebody has lit

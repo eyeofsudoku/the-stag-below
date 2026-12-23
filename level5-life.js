@@ -37,17 +37,38 @@ function makeLevel5(C) {
       breath(g) { if (!c()) return; const t = c().A.currentTime, to = out(.7, .8); hiss(t, 1.5, g, 'bandpass', 700, 380, 1.6, to, .5); hiss(t + .1, 1.2, g * .5, 'bandpass', 1900, 1200, 2, to, .5); },
       roar(g) { if (!c()) return; const { A } = c(), t = A.currentTime, to = out(.6, .8); for (const f of [62, 93, 131]) { const o = A.createOscillator(), e = A.createGain(), b = A.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f * .7, t + 1.2); b.type = 'bandpass'; b.frequency.setValueAtTime(900, t); b.frequency.linearRampToValueAtTime(420, t + 1.1); b.Q.value = 1.4; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + .05); e.gain.exponentialRampToValueAtTime(.001, t + 1.25); o.connect(b).connect(e).connect(to); o.start(t); o.stop(t + 1.3); } hiss(t, 1.1, g * 1.6, 'bandpass', 1100, 500, 1, to, .06); },
       dark() { if (!c()) return; const t = c().A.currentTime, to = out(.8, .8); tone(46, t, 3.2, .5, to); tone(49, t, 3, .35, to); hiss(t, 1.2, .3, 'lowpass', 900, 80, .7, to, .04); },
+      // Old pipes under too much pressure: a clank, a groan that climbs through the iron, knocks that come faster, all the great pipes at once, and something thick running.
+      pipes(g = 1, far = 0) {
+        if (!c()) return; const { A } = c(), t = A.currentTime + .05, to = out(far ? .25 : .62, far ? .9 : .8), lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = far ? 480 : 9000; lp.connect(to);
+        const clang = (a, f, k) => { [[1, .5], [2.32, .3], [3.85, .2], [5.4, .12]].forEach(([m, q]) => tone(f * m, a, .5 + .7 / m, g * k * q, lp)); hiss(a, .06, g * k * .8, 'bandpass', 1900, 700, 1.2, lp, .05); };
+        const pipe = (a, f, d, k, bend = 1) => { for (const [m, q] of [[1, 1], [2, .55], [3, .42], [4, .2], [5.02, .16], [7, .07]]) { const o = A.createOscillator(), e = A.createGain(); o.frequency.setValueAtTime(f * m * .97, a); o.frequency.linearRampToValueAtTime(f * m, a + .25); o.frequency.linearRampToValueAtTime(f * m * bend, a + d); e.gain.setValueAtTime(0, a); e.gain.linearRampToValueAtTime(g * k * q, a + .14); e.gain.setValueAtTime(g * k * q, a + d - .5); e.gain.linearRampToValueAtTime(0, a + d); o.connect(e).connect(lp); o.start(a); o.stop(a + d + .1); } hiss(a, d, g * k * .5, 'bandpass', f * 9, f * 7, 1.5, lp, .08); };
+        clang(t, 96, .8); clang(t + .13, 71, .6); pipe(t + .35, 36.7, 9.6, .10, 1.06);
+        { const o = A.createOscillator(), b = A.createBiquadFilter(), e = A.createGain(), w = A.createOscillator(), wg = A.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(43, t + .4); o.frequency.linearRampToValueAtTime(68, t + 2.6); o.frequency.linearRampToValueAtTime(39, t + 9.5); w.frequency.value = 5.3; wg.gain.value = 3.4; w.connect(wg).connect(o.frequency); b.type = 'bandpass'; b.Q.value = 5; b.frequency.setValueAtTime(190, t + .4); b.frequency.linearRampToValueAtTime(640, t + 2.6); b.frequency.linearRampToValueAtTime(230, t + 9); e.gain.setValueAtTime(0, t + .4); e.gain.linearRampToValueAtTime(g * .42, t + 2); e.gain.linearRampToValueAtTime(0, t + 9.6); o.connect(b).connect(e).connect(lp); for (const q of [o, w]) { q.start(t + .4); q.stop(t + 9.8); } }
+        for (let i = 0, a = .7; a < 8.6; i++) { clang(t + a, 88 + 150 * Math.random(), (.16 + .24 * Math.random()) * (a < 5.4 ? 1 : .55)); a += a < 2 ? .34 : a < 5.4 ? .13 + Math.random() * .24 : .3 + Math.random() * .5; }
+        [[1.55, 73.4, .085], [1.6, 77.8, .06], [1.7, 110, .06], [1.75, 155.6, .045], [1.9, 220, .03], [1.95, 233.1, .03]].forEach(([a, f, k]) => pipe(t + a, f, 3.4, k, .985)); [[5.0, 69.3, .08], [5.05, 73.4, .06], [5.15, 103.8, .05], [5.2, 146.8, .035]].forEach(([a, f, k]) => pipe(t + a, f, 4.4, k, .95));
+        hiss(t + 1.5, 8, g * .16, 'lowpass', 420, 170, .7, lp, .2); for (let i = 0; i < 46; i++) { const a = t + 1.6 + Math.random() * 7.4; tone(70 + Math.random() * 130, a, .16, g * .10, lp).frequency.exponentialRampToValueAtTime(190 + Math.random() * 190, a + .13); }
+      },
       chime(g) { if (!c()) return; const t = c().A.currentTime, to = out(.3, 1.1); [587, 880, 1319, 1760].forEach((f, i) => tone(f, t + i * .09, 2.6, g * (.16 - i * .03), to)); }
     };
   })();
 
+  let cine = null;
   /* ---------- the stone face, and your shadow in its throat ---------- */
   let face = null, own = null; const group5 = [];
   makeGiantFace().then(f => { face = f; scene.add(f.group); own = makeOwnShadow(C.kind()); f.receive(own); }).catch(e => console.error('The face could not be loaded', e));
   const pyreL = [{ x: FACE.pyre[0], y: 7, z: FACE.pyre[2], r: 58, c: [1.25, .62, .22], g: 1.05 }, { x: 0, y: 9, z: FACE.z + 14, r: 34, c: [1.2, .5, .14], g: .8 }]; LX.push(...pyreL); let spd = 0, px = P.x, pz = P.z;
+  // The lever at the organ. ink.t: seconds since it was pushed, 99 when that was long ago.
+  const ink = { t: ev.has('ink') ? 99 : -1, arm: 0, x: 0, z: 0 }, CUT = [1.5, 5.0, 11.2]; let cut = false;
+  const inkRun = t => t < CUT[0] ? 0 : t < CUT[1] ? lerp(.03, .29, (t - CUT[0]) / (CUT[1] - CUT[0])) : t < CUT[2] ? lerp(.21, 1.0, (t - CUT[1]) / (CUT[2] - CUT[1])) : Math.min(1.7, 1 + (t - CUT[2]) * .05); // the wide picture starts a little earlier than the near one ended
+  const lever = new THREE.Group(); { const b = new Batch(), I = k => ({ sky: 0, tint: [.17 * k, .18 * k, .19 * k] }); beam(b, [0, 0, 0], [0, .92, 0], .05, .04, 6, I(1)); beam(b, [0, .80, 0], [0, 1.10, 0], .066, .058, 7, I(2.1)); beam(b, [0, 1.09, 0], [0, 1.17, 0], .085, .06, 7, I(1.5)); beam(b, [-.09, 0, 0], [.09, 0, 0], .085, .085, 8, I(.8)); const m = new THREE.Mesh(b.geo(), MAT.cm); m.frustumCulled = false; lever.add(m); lever.position.set(...LEVER5); scene.add(lever); }
+  const push = { x: LEVER5[0], y: LEVER5[1] + .2, z: LEVER5[2], r: 2.1, on: () => low() && !ev.has('ink') && !cine, verb: () => 'Push the lever', act: () => C.emit('ink') };
+  function inkStep(dt, play) {
+    if (ink.t >= 0 && ink.t < 99) { ink.t += dt; if (ink.t > 40) ink.t = 99; } const k = ink.t < 0 ? 0 : clamp(ink.t / .45); lever.rotation.x = lerp(.72, -.34, k * k * (3 - 2 * k)) + (ink.t > .4 && ink.t < 9 ? Math.sin(T * 47) * .025 : 0); lever.visible = low() && !cut;
+    if (cine && cine.kind === 'cry') { P.x = ink.x; P.z = ink.z; P.vy = 0; } if (face) face.ink(ink.t < 0 ? 0 : inkRun(ink.t), T);
+  }
   function faceStep(dt) {
-    if (!face) return; const on = !low() && P.z > -76; face.group.visible = on; if (!on) { own.u.uSelfD.value = 0; return; }
-    const e = face.step(T, P.z < FACE.mid[2] ? 0 : Math.hypot(P.x - FACE.mid[0], P.z - FACE.mid[2])); pyreL[0].g = 1.05 * e.k; pyreL[1].g = .8 * e.m; const v = Math.hypot(P.x - px, P.z - pz) / Math.max(dt, .001); px = P.x; pz = P.z; spd += ((v > 14 ? 0 : v) - spd) * Math.min(1, dt * 9);
+    if (!face) return; const on = cut || !low() && P.z > -76; face.group.visible = on; if (!on) { own.u.uSelfD.value = 0; return; }
+    const e = face.step(T, cut ? 99 : P.z < FACE.mid[2] ? 0 : Math.hypot(P.x - FACE.mid[0], P.z - FACE.mid[2])); pyreL[0].g = 1.05 * e.k; pyreL[1].g = .8 * e.m; const v = Math.hypot(P.x - px, P.z - pz) / Math.max(dt, .001); px = P.x; pz = P.z; spd += ((v > 14 ? 0 : v) - spd) * Math.min(1, dt * 9);
     own.mark = C.mark(); own.step(dt, T, [P.x, P.y, P.z], P.yaw, P.pitch, spd < .2 ? 0 : spd, FACE.mid, face.inside, C.lamp(), C.me().air, C.me().fly);
   }
 
@@ -57,7 +78,7 @@ function makeLevel5(C) {
   const wickG = new THREE.BufferGeometry(), wickA = new Float32Array(WICKS.length * 3).fill(-999); wickG.setAttribute('position', new THREE.BufferAttribute(wickA, 3)); const wicks = new THREE.Points(wickG, new THREE.PointsMaterial({ map: TEX.puff, color: 0xffb050, size: .44, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); wicks.frustumCulled = false; wicks.renderOrder = 6; scene.add(wicks); const wickAt = WICKS.map((w, i) => ({ w, k: 0, d: 2 + hash(i, 1, 711) * 5 }));
   const wetL = LX.filter(l => l.y < CA.HI && l.y > -40 && LIGHTS.includes(l)).map(l => ({ l, g: l.g, k: 0 }));
   function waterStep(dt) {
-    const to = isLow() ? CA.LO : CA.HI, d = to - WATER.y; if (d) { const s = Math.sign(d), v = Math.min(1.05, .12 + Math.min(Math.abs(d), Math.abs(WATER.y - (isLow() ? CA.HI : CA.LO)) + .06) * .5); WATER.y = Math.abs(d) <= v * dt ? to : WATER.y + s * v * dt; if (s > 0) carry(); if (WATER.y === to) C.regrid(); } WATER.pool.y = WATER.y; stir += ((d ? 1 : 0) - stir) * Math.min(1, dt * .8); water.u.uStir.value = stir; water.step(); water.mesh.visible = P.y < -5 && P.z > -80.5;
+    const to = isLow() ? CA.LO : CA.HI, d = to - WATER.y; if (d) { const s = Math.sign(d), v = Math.min(1.05, .12 + Math.min(Math.abs(d), Math.abs(WATER.y - (isLow() ? CA.HI : CA.LO)) + .06) * .5); WATER.y = Math.abs(d) <= v * dt ? to : WATER.y + s * v * dt; if (s > 0) carry(); if (WATER.y === to) C.regrid(); } WATER.pool.y = WATER.y; stir += ((d ? 1 : 0) - stir) * Math.min(1, dt * .8); water.u.uStir.value = stir; water.step(); water.mesh.visible = !cut && P.y < -5 && P.z > -80.5;
     let moved = false; for (const c of wickAt) { const on = c.w[1] > WATER.y + .1; c.k = on ? c.k + dt : 0; const y = on && (c.k > c.d || c.w[1] > CA.HI) ? c.w[1] : -999, i = WICKS.indexOf(c.w) * 3; if (wickA[i + 1] !== y) { wickA[i] = c.w[0]; wickA[i + 1] = y; wickA[i + 2] = c.w[2]; moved = true; } } if (moved) wickG.attributes.position.needsUpdate = true; wicks.visible = low();
     for (const c of wetL) { const on = c.l.y > WATER.y + .5; c.k = on ? c.k + dt : 0; c.l.g = c.g * clamp((c.k - 3) / 4); }
   }
@@ -153,13 +174,20 @@ function makeLevel5(C) {
   function hop(s) { const F = (x, z) => { const y = C.floorAt(x, z, s.y + .3); return !C.blocked(x, z, y, 1) && y > -40 ? y : null; }; for (let i = 0; i < 12; i++) { const a = i * .5236 * (i % 2 ? 1 : -1) + Math.PI, x = s.x + Math.sin(a) * 1.35, z = s.z + Math.cos(a) * 1.35, y = F(x, z); if (y === null) continue; S.chime(1); C.black(1); P.x = x; P.z = z; P.y = P.eye = y; P.vy = 0; P.air = false; P.yaw = Math.atan2(x - s.x, z - s.z); P.pitch = 0; C.save(); return true; } return false; }
 
   /* ---------- camera moments ---------- */
-  let cine = null; const pa = new V3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), look = new THREE.Matrix4(), to = new V3(), at = new V3();
+  const pa = new V3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), look = new THREE.Matrix4(), to = new V3(), at = new V3();
   const start = (kind, sec) => { if (C.calm || cine) return; cine = { kind, t: 0, sec, k: 0 }; document.body.classList.add('cine'); };
   function camera(dt) {
-    if (!cine) return false; const c = cine; c.t += dt; pa.copy(cam.position); qa.copy(cam.quaternion); let k;
+    if (!cine) return false; const c = cine; c.t += dt; if (c.kind === 'cry') return cry(c); pa.copy(cam.position); qa.copy(cam.quaternion); let k;
     if (c.kind === 'rise') { const u = ease(clamp((c.t - .4) / (c.sec - 2.4))); k = ease(clamp(c.t / 1.6)) * (1 - ease(clamp((c.t - c.sec + 1.7) / 1.7))); to.set(lerp(4, 0, u), lerp(2.2, 27, u), lerp(56, 14, u)); at.set(0, lerp(12, 33, u), FACE.z); }
     else { const f = RING5 && RING5.ring()[0]; if (!f || c.t > c.sec) { cine = null; document.body.classList.remove('cine'); return false; } k = ease(clamp(c.t / .22)) * (1 - ease(clamp((c.t - c.sec + .3) / .3))); f.S.o.head.getWorldPosition(at); at.y += .07; const a = Math.atan2(pa.x - at.x, pa.z - at.z); to.set(at.x + Math.sin(a) * .62, at.y + .02, at.z + Math.cos(a) * .62); }
     qb.setFromRotationMatrix(look.lookAt(to, at, v2.set(0, 1, 0))); cam.position.lerpVectors(pa, to, k); cam.quaternion.slerpQuaternions(qa, qb, k); c.k = k; if (c.kind === 'rise') U.uFar.value = lerp(U.uFar.value, 260, k); if (c.t > c.sec) { cine = null; document.body.classList.remove('cine'); } return true;
+  }
+  // Two pictures of the face while you stand at the lever: one eye, quite near, and then all of it.
+  function cry(c) {
+    if (cut) { const a = c.t < CUT[1], u = a ? (c.t - CUT[0]) / (CUT[1] - CUT[0]) : (c.t - CUT[1]) / (CUT[2] - CUT[1]), e = FACE.world(-6.1, 25.1, 8), shake = c.calm ? 0 : .05 * Math.sin(c.t * 39) * (a ? .4 : 1);
+      if (a) { to.set(e[0] + 1.6 - u * .5, e[1] - 2.4 + u * .4, e[2] + 12.5 - 3.6 * ease(u)); at.set(e[0], e[1] - .7 - u * 1.1, e[2] - 3); } else { to.set(5 - u * 3.5, 15 + u, FACE.z + 40 + u * 6); at.set(0, 24.5 - u * 2.5, FACE.z + 8); }
+      cam.position.copy(to); cam.position.y += shake; cam.quaternion.setFromRotationMatrix(look.lookAt(to, at, v2.set(0, 1, 0))); U.uFar.value = 260; }
+    if (c.t > c.sec) { cine = null; document.body.classList.remove('cine'); C.toast('Far above you, the stone is weeping.'); C.save(); } return true;
   }
   let opened = -1; function momentStep(dt, play) {
     if (!play) return; if (C.portal() && low()) C.tip('up5', 'The way on is up in the valley. Fly out through the hole, or touch a Save Crystal.', 0); if (opened < 0) opened = C.seen('c-rise') ? 2 : 0; if (opened === 0) { opened = 1; } else if (opened === 1 && face && (cineT -= dt) < 0) { opened = 2; C.once('c-rise'); start('rise', 9); S.swell(9.5, .05, .4); }
@@ -171,8 +199,9 @@ function makeLevel5(C) {
   /* ---------- the light of each layer, and what is drawn ---------- */
   let k5 = P.y < DEEP ? 1 : 0, h5 = 0; const HALLC = [.020, .014, .010], DEEPC = [.014, .066, .066];
   function sky() {
-    const d = low() ? 1 : 0; k5 += (d - k5) * .06; h5 += ((!d && indoors() ? 1 : 0) - h5) * .06; const c = i => lerp(HALLC[i], DEEPC[i], k5); U.uFogIn.value.set(c(0), c(1), c(2)); const lw = clamp((CA.HI - WATER.y) / 10); LV.ambIn = d ? [.09 + .05 * lw, .12 + .06 * lw, .115 + .055 * lw] : [.050, .043, .040];
-    if (d) { U.uFar.value = lerp(U.uFar.value, 104, k5); U.uFogOut.value.set(...DEEPC); } else U.uFar.value = lerp(U.uFar.value, 46, h5); for (const m of CATH) if (C.meshes[m]) C.meshes[m].visible = P.y < -4.2; for (const m of ['pine', 'litter', 'leaves', 'moss', 'brick', 'brickD', 'flag', 'fern']) if (C.meshes[m]) C.meshes[m].visible = !d || (m === 'flag' && P.z < -78); if (C.meshes.cray) C.meshes.cray.visible = P.y < -4.2 && P.z > -78;
+    cut = !!cine && cine.kind === 'cry' && cine.t > CUT[0] && cine.t < CUT[2]; if (face) face.group.visible = cut || !low() && P.z > -76;
+    const d = low() && !cut ? 1 : 0; if (!cut) k5 += (d - k5) * .06; h5 += ((!d && indoors() ? 1 : 0) - h5) * .06; const c = i => lerp(HALLC[i], DEEPC[i], k5); U.uFogIn.value.set(c(0), c(1), c(2)); const lw = clamp((CA.HI - WATER.y) / 10); LV.ambIn = d ? [.09 + .05 * lw, .12 + .06 * lw, .115 + .055 * lw] : [.050, .043, .040];
+    if (d) { U.uFar.value = lerp(U.uFar.value, 104, k5); U.uFogOut.value.set(...DEEPC); } else U.uFar.value = lerp(U.uFar.value, 46, h5); for (const m of CATH) if (C.meshes[m]) C.meshes[m].visible = P.y < -4.2 && !cut; for (const m of ['pine', 'litter', 'leaves', 'moss', 'brick', 'brickD', 'flag', 'fern']) if (C.meshes[m]) C.meshes[m].visible = !d || (m === 'flag' && P.z < -78); if (C.meshes.cray) C.meshes.cray.visible = !cut && P.y < -4.2 && P.z > -78;
   }
 
   /* ---------- the map of the lower floor ---------- */
@@ -183,15 +212,15 @@ function makeLevel5(C) {
   // The organ on the loft plays by itself, once in a while. Loudest beside it, softer down the nave, gone when you go back up.
   let pipes = null, organ = null, organT = 3; function loftStep(dt, play) {
     const a = snd.ctx && snd.ctx(); if (!a) return; if (low() && !pipes) { pipes = 1; fetch(ORGAN5 + FRESH).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(d => a.A.decodeAudioData(d)).then(b => { pipes = b; }).catch(e => console.warn('No organ', e)); }
-    const near = low() ? clamp(1.12 - Math.hypot(P.x, P.z + 73, (P.y + 12) * .5) / 78) * (Math.abs(P.x) > 13 ? .45 : 1) : 0;
+    const near = ink.t >= 0 && ink.t < 16 ? 0 : low() ? clamp(1.12 - Math.hypot(P.x, P.z + 73, (P.y + 12) * .5) / 78) * (Math.abs(P.x) > 13 ? .45 : 1) : 0;
     if (organ) { organ.g.gain.setTargetAtTime(near * .75, a.A.currentTime, .4); organ.lp.frequency.setTargetAtTime(1400 + 9000 * near * near, a.A.currentTime, .4); if (snd.hushTune) snd.hushTune(20); return; }
     if (!play || !pipes || !pipes.duration || !low() || P.z < -76 || Math.abs(P.x) > 13 || T - rung < 14 || (organT -= dt) > 0) return;
     const s = a.A.createBufferSource(), g = a.A.createGain(), lp = a.A.createBiquadFilter(); s.buffer = pipes; g.gain.value = near * .75; lp.type = 'lowpass'; lp.frequency.value = 1400 + 9000 * near * near; s.connect(lp).connect(g).connect(a.dry); s.onended = () => { organ = null; organT = 75 + Math.random() * 50; }; s.start(); organ = { s, g, lp };
   }
   return {
-    uses: [pull, read, ...hops], organ: () => organ, pipes: () => pipes, camera, sky, map, cine: () => !!cine, water, S, W, M, D, SV, hop, rings, isLow, start, take, statues, bell, seen,
-    event(id, quiet) { if (/^w\d+$/.test(id)) { if (quiet) WATER.y = isLow() ? CA.LO : CA.HI; else { ring(); C.save(); } } else if (/^c\d$/.test(id) && !quiet) { S.chime(.8); const s = SV[+id[1]]; if (s) C.toast(litN() > 1 ? 'The crystal remembers you. Touch it to travel.' : 'A Save Crystal. It remembers you.'); C.save(); } },
-    step(dt, t, play) { T = t; faceStep(dt); waterStep(dt); tollStep(dt, play); statueStep(dt, play); man(dt, play); deer(dt, play); crystalStep(dt, play); momentStep(dt, play); loftStep(dt, play); book.visible = low(); bell.visible = rope.visible = low(); },
-    reflect(r) { if (own && !low()) own.draw(r); if (low()) { const h = C.hands(false); water.reflect(r, [wicks]); C.hands(h); } }
+    uses: [pull, push, read, ...hops], ink, organ: () => organ, pipes: () => pipes, camera, sky, map, cine: () => !!cine, water, S, W, M, D, SV, hop, rings, isLow, start, take, statues, bell, seen,
+    event(id, quiet, who) { if (id === 'ink') { if (quiet) ink.t = 99; else { ink.t = 0; ink.x = P.x; ink.z = P.z; S.pipes(who ? .5 : 1, who ? 1 : 0); if (!who && low()) { cine = { kind: 'cry', t: 0, sec: CUT[2] + .25, k: 0 }; document.body.classList.add('cine'); } } } else if (/^w\d+$/.test(id)) { if (quiet) WATER.y = isLow() ? CA.LO : CA.HI; else { ring(); C.save(); } } else if (/^c\d$/.test(id) && !quiet) { S.chime(.8); const s = SV[+id[1]]; if (s) C.toast(litN() > 1 ? 'The crystal remembers you. Touch it to travel.' : 'A Save Crystal. It remembers you.'); C.save(); } },
+    step(dt, t, play) { T = t; inkStep(dt, play); faceStep(dt); waterStep(dt); tollStep(dt, play); statueStep(dt, play); man(dt, play); deer(dt, play); crystalStep(dt, play); momentStep(dt, play); loftStep(dt, play); book.visible = low(); bell.visible = rope.visible = low(); },
+    reflect(r) { if (own && !low()) own.draw(r); if (low() && !cut) { const h = C.hands(false); water.reflect(r, [wicks]); C.hands(h); } }
   };
 }
