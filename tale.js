@@ -35,7 +35,7 @@ function makeTale(C) {
   let T0 = 0, tuneT = 2, humT = 40, knockT = 6, told = false, hums = 0; const line = $('line');
   function whisper(w = TALE.whisper[L], g) { snd.whisper(w[1], g); line.textContent = w[0]; line.classList.add('on'); setTimeout(() => line.classList.remove('on'), 4200); }
   return {
-    speak: whisper, uses, kept, pages, page, ending, state, max: () => max, name: n => NAMES[n], seen: k => seen.has(k), once: k => { if (seen.has(k)) return false; seen.add(k); save(); return true; },
+    speak: whisper, uses, kept, pages, page, ending, state, max: () => max, name: n => NAMES[n], seen: k => seen.has(k), again: (...k) => { k.forEach(q => seen.delete(q)); save(); }, once: k => { if (seen.has(k)) return false; seen.add(k); save(); return true; },
     event(id, quiet, who) { if (id === 'k') take(quiet, who); },
     opened() { setTimeout(() => snd.knock(2, 'under', 1.1), 2600); },
     step(dt, T, play) {
