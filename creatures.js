@@ -68,7 +68,7 @@ function makeCreatures(C) {
   }
   function raid(n) {
     let c = 0; for (const g of gobs) { if (c >= n || g.on || g.dying > 0) continue; const L = runway(8, 15); if (!L) continue; const big = FIGHT && stage.raid > 3 && c === 0; g.on = true; g.marked = false; g.big = big ? 1.35 : FIGHT ? .92 : 1; g.hp = big ? 3 : FIGHT && stage.raid > 1 && c % 2 ? 2 : 1; g.flash = 0; g.aimed = 0; g.push = 0; g.near = 0; g.lost = 0; g.L = L; g.i = L.length - 1; g.wait = c * .7 + Math.random() * .4; g.G.position.set(...L[g.i]); g.G.scale.setScalar(.01); g.G.visible = true; g.sp = big ? 1.5 : FIGHT ? 1.7 + Math.min(.7, stage.raid * .12) + Math.random() * .4 : 1.9 + Math.random() * .7; c++; burst(L[g.i][0], L[g.i][1] + .4, L[g.i][2], 6, 1.4, true, .7); }
-    if (c) { snd.cackle(1); snd.chirp(1); C.tip('raid', FIGHT ? 'Goblins. ' + C.how() : 'Goblins. Your gremlin steps in front of you.', 0); } return c;
+    if (c) { snd.goblin(1); snd.chirp(1); C.tip('raid', FIGHT ? 'Goblins. ' + C.how() : 'Goblins. Your gremlin steps in front of you.', 0); } return c;
   }
   function gobStep(dt) {
     let nearest = null, nd = 99;
@@ -78,7 +78,7 @@ function makeCreatures(C) {
       if (!g.on) { g.G.visible = false; continue; } const s = Math.min(g.big, g.G.scale.x + dt * 2.2); g.G.scale.setScalar(s); if (g.flash > 0) { g.flash -= dt; g.G.scale.y = s * (.86 + .14 * Math.cos(g.flash * 40)); } g.G.rotation.y = Math.atan2(P.x - q.x, P.z - q.z); if ((g.wait -= dt) > 0) continue;
       const d = Math.hypot(P.x - q.x, P.z - q.z); if (d < nd && !g.marked) { nd = d; nearest = g; }
       if (FIGHT) chase(g, q, d, dt); else if (g.i > 5 && d > 3) { const t = g.L[g.i - 1], l = Math.hypot(t[0] - q.x, t[2] - q.z), v = g.sp * dt; if (l <= v) g.i--; else { q.x += (t[0] - q.x) / l * v; q.z += (t[2] - q.z) / l * v; q.y += (t[1] - q.y) * Math.min(1, v / l * 1.4); } }
-      const w = T * g.sp * 5 + g.sp * 9; g.legs[0].rotation.x = Math.sin(w) * .8; g.legs[1].rotation.x = -Math.sin(w) * .8; g.arms[0].rotation.x = -.5 + Math.sin(w) * .4; g.arms[1].rotation.x = -.9 + Math.cos(w * .5) * .35; g.body.position.y = .5 + Math.abs(Math.sin(w)) * .07; g.body.rotation.z = Math.sin(w) * .08; g.head.rotation.y = Math.sin(w * .3) * .3; if (Math.random() < dt * .25) snd.cackle(clamp(1 - d / 18));
+      const w = T * g.sp * 5 + g.sp * 9; g.legs[0].rotation.x = Math.sin(w) * .8; g.legs[1].rotation.x = -Math.sin(w) * .8; g.arms[0].rotation.x = -.5 + Math.sin(w) * .4; g.arms[1].rotation.x = -.9 + Math.cos(w * .5) * .35; g.body.position.y = .5 + Math.abs(Math.sin(w)) * .07; g.body.rotation.z = Math.sin(w) * .08; g.head.rotation.y = Math.sin(w * .3) * .3; if (Math.random() < dt * .25) snd.goblin(clamp(1 - d / 18));
       if (d > 32) { g.on = false; g.G.visible = false; } }
     if (pets.met && nearest && !LV.still?.(P) && nd < (FIGHT && C.armed() ? 3.7 : 6.4) && pets.busy <= 0 && storm < .4) spit(nearest); return nearest;
   }
