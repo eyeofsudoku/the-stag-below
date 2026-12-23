@@ -128,7 +128,7 @@ img{image-rendering:pixelated}#toast img{width:30px;height:30px}
 <div id="touch"><div id="stick"><div id="nub"></div></div><div id="tb"><button id="ts" hidden>Shoot</button><button id="te">Take</button><button id="tl">Lantern</button><button id="tj">Jump</button></div><div id="tp"><button id="tm">Map</button> <button id="ti">Bag</button> <button id="tpp">Pause</button></div></div>
 <script>
 // Every update carries a new number (stamp.sh), and every file is asked for by it, so a browser never mixes old files with new ones.
-const VERSION = '261223183946', FRESH = /\.github\.io$/.test(location.hostname) ? '?v=' + VERSION : '';
+const VERSION = '261223204056', FRESH = /\.github\.io$/.test(location.hostname) ? '?v=' + VERSION : '';
 if (FRESH) fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { // an old copy of this page: fetch the new one, once, unless someone is already walking
   t = t.trim(); if (!t || t === VERSION || sessionStorage.getItem('the-stag-below-asked') === t || document.getElementById('menu').hidden) return;
   sessionStorage.setItem('the-stag-below-asked', t); return fetch(location.href, { cache: 'reload' }).then(() => { if (!document.getElementById('menu').hidden) location.reload(); });
