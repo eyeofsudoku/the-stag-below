@@ -321,7 +321,7 @@ const snd = (() => {
     else if (kind === 'breath') { rasp(to, t, .4, 1500, 1.2, .5); rasp(to, t + .06, .3, 2600, 1.5, .25); } };
   S.foot = (g, pan) => { if (A && g > .01) S.clip('stone', g, .35, .82, pan); };
   // Screams behind the door: one recording (screams.mp3, CC0: see README). Not S.scream, the far one of level 4. The door takes the highs away; closer to it you hear more of them.
-  // laugh.mp3, CC0: see README.
+  // laugh.mp3: see README.
   let gig = null; S.laugh = async (g, pan) => { if (!A) return false; try { if (!gig) { const r = await fetch('laugh.mp3' + FRESH); if (!r.ok) return false; gig = await A.decodeAudioData(await r.arrayBuffer()); } } catch (e) { return false; } const s = A.createBufferSource(), f = A.createBiquadFilter(); s.buffer = gig; f.type = 'lowpass'; f.frequency.value = 2600; s.connect(f).connect(at(g, pan, 1.5)); s.start(); return true; };
   let scr = null; S.loadScreams = async () => { if (!A || scr) return; scr = 1; try { const r = await fetch('screams.mp3' + FRESH); if (r.ok) scr = await A.decodeAudioData(await r.arrayBuffer()); } catch (e) {} };
   S.wail = () => { if (!A || !scr || !scr.duration) return null; const s = A.createBufferSource(), lp = A.createBiquadFilter(), lp2 = A.createBiquadFilter(), e = at(0, 0, .55), end = A.currentTime + scr.duration; s.buffer = scr; lp.type = lp2.type = 'lowpass'; lp.frequency.value = lp2.frequency.value = 900; lp.Q.value = .5; s.connect(lp).connect(lp2).connect(e); s.start(A.currentTime); tuneAt = Math.max(tuneAt, scr.duration + 24);
