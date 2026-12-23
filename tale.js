@@ -12,16 +12,20 @@ function makeTale(C) {
   const { P, scene, snd } = C, L = LV.n, $ = id => document.getElementById(id), kept = new Set(), pages = new Set(), seen = new Set(), NAMES = { 1: 'The Stag Below', 2: 'The Blue Hollow', 3: 'The Green Below', 4: 'The Ashen Star', 5: 'The Drowned Cathedral', 6: 'The House of Memories', 7: 'The Black Mass' }; let max = L;
   const words = (t, n) => t.replaceAll('{her}', TALE.her).replace(/\{k\|([^|}]*)\|([^}]*)\}/g, (_, a, b) => kept.has(n) ? a : b), page = n => words(TALE.pages[n], n);
   const save = () => { try { localStorage.setItem(C.key + 'tale', JSON.stringify(state())); } catch (e) {} }, state = () => ({ kept: [...kept], pages: [...pages], seen: [...seen], max });
-  const load = d => { if (!d || typeof d !== 'object') return; for (const [k, s] of [['kept', kept], ['pages', pages]]) if (Array.isArray(d[k])) d[k].forEach(n => TALE.keep[n] && s.add(+n)); if (Array.isArray(d.seen)) d.seen.forEach(n => seen.add(String(n))); max = Math.min(7, Math.max(max, +d.max || 1)); };
-  { let own = null; try { own = JSON.parse(localStorage.getItem(C.key + 'tale')); } catch (e) {} load(own); load(C.bag); // levels that were finished before there was a journal
+  const load = (d, first) => { if (!d || typeof d !== 'object') return; for (const [k, s] of [['kept', kept], ['pages', pages]]) if (Array.isArray(d[k])) d[k].forEach(n => TALE.keep[n] && s.add(+n)); if (first && Array.isArray(d.seen)) d.seen.forEach(n => seen.add(String(n))); max = Math.min(7, Math.max(max, +d.max || 1)); };
+  { let own = null; try { own = JSON.parse(localStorage.getItem(C.key + 'tale')); } catch (e) {} load(own, true); load(C.bag, !own); /* what was seen: only from its own place, or a level started over would be told that everything was seen already */ // levels that were finished before there was a journal
     for (const n in TALE.pages) try { const s = JSON.parse(localStorage.getItem(C.key + n)); if (s) max = Math.max(max, +n); if (s && s.done || C.gifts[n]) pages.add(+n); } catch (e) {} save(); }
 
   /* ---------- the thing itself ---------- */
   const K = KEEP_AT, it = K && (K.mark ? K.at(2.92, 0, -.5) : [K.x, K.top ? LV.floor(-26, -53) + K.top + .3 : K.f + .8, K.z]), spr = (m, k, o) => { const s = new THREE.Sprite(m); s.scale.set(k, k, 1); s.renderOrder = o; s.visible = false; if (it) s.position.set(...it); scene.add(s); return s; };
   const thing = spr(new THREE.SpriteMaterial({ map: ICON[TALE.keep[L][1]], alphaTest: .5 }), .42, 5), shine = spr(C.puffMat(0xcfe0ff, .3, 1), 1, 6), sight = spr(new THREE.SpriteMaterial({ map: TEX.puff, color: 0xcfe0ff, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending }), 1, 9);
-  function take(quiet, who) { if (kept.has(L)) return; nextCall = Math.max(nextCall, 60); kept.add(L); save(); if (quiet) return; const k = TALE.keep[L]; snd.keep(); C.say(k[0]); C.toast(who ? `${who} found: ${k[0]}` : k[0], k[1]); C.toast(k[2]); C.toast(TALE.ui.stays); }
-  const uses = []; if (it) uses.push({ x: it[0], y: it[1], z: it[2], r: 2.1, on: () => !kept.has(L), verb: () => 'Take it', act: () => C.emit('k') });
-  let knocked = -99; if (K && K.mark) { const m = K.at(2.9, 0, 0); uses.push({ x: m[0], y: m[1], z: m[2], r: 2.2, on: () => kept.has(L) && T0 - knocked > 6.5, verb: () => TALE.ui.knock, act() { knocked = T0; snd.knock(3, 'wood', .7); setTimeout(() => snd.knock(2, 'under', 1), 3300); } }); }
+  // In level 4 it lies there again each time you come, and with it the room behind the glass wakes again: g4, sh, pn (star.js, mirror.js).
+  const again4 = L === 4; let took = false; const lies = 'lies' + L, there = () => !kept.has(L) || seen.has(lies) || again4 && !took; // lies: the level was started over; what you kept stays yours, and can be found again
+  if (again4) { ['g4', 'sh', 'pn'].forEach(k => seen.delete(k)); save(); }
+  const restart = keys => { keys.forEach(k => seen.delete(k)); if (kept.has(L) && it) seen.add(lies); save(); };
+  function take(quiet, who) { if (quiet ? kept.has(L) : !there()) return; if (!quiet) { took = true; seen.delete(lies); } nextCall = Math.max(nextCall, 60); kept.add(L); save(); if (quiet) return; const k = TALE.keep[L]; snd.keep(); C.say(k[0]); C.toast(who ? `${who} found: ${k[0]}` : k[0], k[1]); C.toast(k[2]); C.toast(TALE.ui.stays); }
+  const uses = []; if (it) uses.push({ x: it[0], y: it[1], z: it[2], r: 2.1, on: there, verb: () => 'Take it', act: () => C.emit('k') });
+  let knocked = -99; if (K && K.mark) { const m = K.at(2.9, 0, 0); uses.push({ x: m[0], y: m[1], z: m[2], r: 2.2, on: () => !there() && T0 - knocked > 6.5, verb: () => TALE.ui.knock, act() { knocked = T0; snd.knock(3, 'wood', .7); setTimeout(() => snd.knock(2, 'under', 1), 3300); } }); }
 
   /* ---------- the page ---------- */
   const show = (n, then) => sheet(page(n), then);
@@ -42,11 +46,11 @@ function makeTale(C) {
   }
   function whisper(w = TALE.whisper[L], g) { if (w !== TALE.whisper[L] || !snd.said(L)) snd.whisper(w[1], g); line.textContent = w[0]; line.classList.add('on'); setTimeout(() => line.classList.remove('on'), 4200); }
   return {
-    speak: whisper, sheet, uses, kept, pages, page, ending, state, max: () => max, name: n => NAMES[n], seen: k => seen.has(k), again: (...k) => { k.forEach(q => seen.delete(q)); save(); }, once: k => { if (seen.has(k)) return false; seen.add(k); save(); return true; },
+    speak: whisper, sheet, uses, kept, took: () => took, restart, pages, page, ending, state, max: () => max, name: n => NAMES[n], seen: k => seen.has(k), again: (...k) => { k.forEach(q => seen.delete(q)); save(); }, once: k => { if (seen.has(k)) return false; seen.add(k); save(); return true; },
     event(id, quiet, who) { if (id === 'k') take(quiet, who); },
     opened() { setTimeout(() => snd.knock(2, 'under', 1.1), 2600); },
     step(dt, T, play) {
-      T0 = T; const on = !!it && !kept.has(L), d = it ? Math.hypot(P.x - it[0], P.z - it[2], P.y + 1 - it[1]) : 99; thing.visible = on && d < 26; shine.visible = on && d < 30; sight.visible = on && C.sight() && d < 48; if (on) { const b = Math.sin(T * 1.5); thing.position.y = it[1] + (K.mark ? 0 : b * .03); const k = .95 + b * .12; shine.scale.set(k, k, 1); if (sight.visible) { const q = 1 + d * .05; sight.scale.set(q, q, 1); } }
+      T0 = T; const on = !!it && there(), d = it ? Math.hypot(P.x - it[0], P.z - it[2], P.y + 1 - it[1]) : 99; thing.visible = on && d < 26; shine.visible = on && d < 30; sight.visible = on && C.sight() && d < 48; if (on) { const b = Math.sin(T * 1.5); thing.position.y = it[1] + (K.mark ? 0 : b * .03); const k = .95 + b * .12; shine.scale.set(k, k, 1); if (sight.visible) { const q = 1 + d * .05; sight.scale.set(q, q, 1); } }
       if (!play) return;
       if (on && !K.mark && (tuneT -= dt) < 0 && d < 15) { tuneT = 8.5; snd.box(clamp(1.15 - d / 15)); if (LV.n > 1) C.tip('tune', TALE.ui.near, 0); }
       if (on && K.mark && (knockT -= dt) < 0 && d < 34) { knockT = 13; snd.knock(3, 'wood', .5 * clamp(1.2 - d / 34)); setTimeout(() => snd.knock(2, 'under', clamp(1.3 - d / 34)), 2700); }
