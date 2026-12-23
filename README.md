@@ -1,6 +1,6 @@
 # The Stag Below
 
-A first-person walking game for one or two players, in the style of a mid-1990s console adventure. It runs in the browser.
+A first-person walking game for one or two players. It runs in the browser. The menu has a pixel look as an option.
 
 Play: https://eyeofsudoku.github.io/the-stag-below/
 

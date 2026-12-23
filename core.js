@@ -1,4 +1,4 @@
-// core.js: what every level is built from. Random numbers, textures, the console-style material, blocks, beams and small props.
+// core.js: what every level is built from. Random numbers, textures, the material, blocks, beams and small props.
 let STAR4 = null; // what burns, moves and watches in level 4 (star.js); nothing in the other levels
 // Units are metres. North is -z. Everything is generated, no image files.
 const WORLD = { seed: 7, pines: 520, oaks: 95, deadTrees: 90, ferns: 1300, mist: 64 };
@@ -142,10 +142,10 @@ const TEX = {
   white: makeTex(4, 4, () => [255, 255, 255])
 };
 
-/* ---------- the console-style material ---------- */
+/* ---------- the material ---------- */
 const NL = 9;
 const U = {
-  uTime: { value: 0 }, uRes: { value: new THREE.Vector2(400, 260) }, uRetro: { value: 1 }, uWarp: { value: 0 }, // uRetro: coarse pixels. uWarp: the old console's trembling corners and sliding textures
+  uTime: { value: 0 }, uRes: { value: new THREE.Vector2(400, 260) }, uRetro: { value: 0 }, // uRetro: 1 for the pixel look, 0 for the normal one
   uFogOut: { value: new THREE.Vector3() }, uFogIn: { value: new THREE.Vector3(.02, .03, .03) }, uFar: { value: 40 },
   uAmb: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(.5, .7, .4).normalize() },
   uAmbIn: { value: new THREE.Vector3(.17, .2, .19) }, uGrade: { value: new THREE.Vector3(1, 1, 1) }, uGradeK: { value: 0 }, // a level can wash all stone and earth in one colour
@@ -154,9 +154,9 @@ const U = {
 };
 const VS = `
 attribute vec3 tint; attribute float sky;
-uniform float uTime,uWarp,uFar,uSway,uFlow,uAddV; uniform vec2 uRes;
+uniform float uTime,uFar,uSway,uFlow,uAddV; uniform vec2 uRes;
 uniform vec3 uAmb,uSun,uDir,uAmbIn; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}];
-varying vec3 vC; varying vec3 vT; varying vec3 vW; varying float vFog; varying float vSky;
+varying vec3 vC; varying vec2 vT; varying vec3 vW; varying float vFog; varying float vSky;
 #ifdef TRI
 varying vec3 vP;
 #endif
@@ -179,15 +179,13 @@ void main(){
   vC=uAddV>.5?tint:t*min(l,vec3(1.15)); vSky=sky;
   vec4 v=viewMatrix*w; vFog=clamp((length(v.xyz)-3.)/(uFar-3.),0.,1.); vFog=1.-pow(1.-vFog,1.7);
   vec4 c=projectionMatrix*v;
-  if(uWarp>.5&&c.w>.05){ vec2 h=uRes*.5; c.xy=floor(c.xy/c.w*h+.5)/h*c.w; }
-  float k=mix(1.,c.w,uWarp*.55);
-  vT=vec3((uv+vec2(0.,uTime*uFlow))*k,k);
+  vT=uv+vec2(0.,uTime*uFlow);
   gl_Position=c;
 }`;
 const FS = `
 uniform sampler2D map; uniform vec3 uFogOut,uFogIn,uGrade; uniform float uCut,uAlpha,uGlow,uAdd,uGradeK,uRaw;
 uniform sampler2D uShade; uniform mat4 uShadeM; uniform vec4 uShadeP; uniform float uShadeK;
-varying vec3 vC; varying vec3 vT; varying vec3 vW; varying float vFog; varying float vSky;
+varying vec3 vC; varying vec2 vT; varying vec3 vW; varying float vFog; varying float vSky;
 #ifdef TRI
 varying vec3 vP;
 #endif
@@ -201,7 +199,7 @@ void main(){
     vec3 a=pow(abs(normalize(cross(dFdx(vP),dFdy(vP))))+.001,vec3(6.)); a/=a.x+a.y+a.z; vec3 q=vP/2.3;
     vec4 t=texture2D(map,q.zy*vec2(-1.,1.)+vec2(.37,.31))*a.x+texture2D(map,vec2(q.x,-q.z)+.2)*a.y+texture2D(map,q.xy)*a.z;
   #else
-    vec4 t=texture2D(map,vT.xy/vT.z);
+    vec4 t=texture2D(map,vT);
   #endif
   if(t.a<uCut) discard;
   t.rgb=mix(t.rgb,dot(t.rgb,vec3(.34,.42,.24))*uGrade,uGradeK*(1.-uRaw));
@@ -245,7 +243,7 @@ function tri(b, P, UV, o = {}) {
   for (let i = 0; i < 3; i++) b.v(P[i], n, UV[i], o.tint || age(...P[i], o.k), o.sky ?? skyAt(P[i][2], P[i][0]));
 }
 function quad(b, a, c, d, e, UV, o) { tri(b, [a, c, d], [UV[0], UV[1], UV[2]], o); tri(b, [a, d, e], [UV[0], UV[2], UV[3]], o); }
-// A stone block, split into tiles of about 2 m so light and textures behave like the old hardware.
+// A stone block, split into tiles of about 2 m so light and textures stay even.
 function box(x0, y0, z0, x1, y1, z1, m = 'brick', o = {}) {
   const T = 2, topM = o.top || (m === 'brick' && mossy(z0) && o.sky === undefined ? 'moss' : m);
   const face = (org, du, dv, lu, lv, uo, vo, b = B(m)) => {

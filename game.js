@@ -59,8 +59,10 @@ const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMater
   if(k>.5){c=floor(c*31.+b4(v*r))/31.;} gl_FragColor=vec4(c*(1.-dark),1.);}`
 })), postS = new THREE.Scene(), postC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); post.frustumCulled = false; postS.add(post);
 
+// The normal look is drawn as fine as the screen shows it, up to 1080 lines, and less finely on a machine that cannot keep up. The pixel look has 270 lines.
+let fine = 1, slowN = 0, frameN = 0, spent = 0; const fineH = h => Math.round(Math.max(360, Math.min(1080, h * Math.min(devicePixelRatio || 1, 2)) * fine));
 function size() {
-  const w = innerWidth, h = innerHeight, H = U.uRetro.value > .5 ? 270 : Math.min(720, h), W = Math.max(1, Math.round(H * w / h));
+  const w = innerWidth, h = innerHeight, px = U.uRetro.value > .5, H = px ? 270 : fineH(h), W = Math.max(1, Math.round(H * w / h)); canvas.style.imageRendering = px ? '' : 'auto'; if (rt.samples !== (px ? 0 : 4)) { rt.samples = px ? 0 : 4; rt.dispose(); }
   renderer.setSize(W, H, false); rt.setSize(W, H); U.uRes.value.set(W, H); cam.aspect = w / h; cam.fov = w < h ? 82 : 68; cam.updateProjectionMatrix();
 }
 addEventListener('resize', size);
@@ -381,7 +383,7 @@ function halt(m) { play = false; mode = m; ARM.firing = false; for (const k in k
 function pause() { play = false; mode = 'menu'; save(); ARM.firing = false; for (const k in keys) keys[k] = false; stick.x = stick.y = 0; stick.id = drag = null; if (document.pointerLockElement) document.exitPointerLock(); $('menu').hidden = false; $('hud').hidden = true; $('touch').style.display = 'none'; $('go').textContent = 'Keep walking'; showFound(); snd.hush(true); $('go').focus(); }
 $('go').addEventListener('click', begin); $('unstick').addEventListener('click', e => { toPath(); begin(e); }); $('tpp').addEventListener('click', pause); $('tl').addEventListener('click', () => { lamp = !lamp; }); for (const [n, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) $('tj').addEventListener(n, () => { keys.Space = v; }); $('te').addEventListener('click', () => take()); for (const [n, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) $('ts').addEventListener(n, () => { ARM.firing = v; }); $('ti').addEventListener('click', () => openBag()); $('tm').addEventListener('click', () => setMap(!mapOn));
 document.querySelectorAll('#moods button').forEach(b => b.addEventListener('click', () => setMood(+b.dataset.m, true)));
-for (const [id, u, key, start] of [['retro', U.uWarp, 'the-stag-below-wobble', 0], ['pixels', U.uRetro, 'the-stag-below-pixels', 1]]) {
+for (const [id, u, key, start] of [['pixels', U.uRetro, 'the-stag-below-pixel-look', 0]]) {
   const put = v => { u.value = v; $(id).setAttribute('aria-pressed', !!v); size(); };
   let v = start; try { v = +(localStorage.getItem(key) ?? start) ? 1 : 0; } catch (e) {} put(v);
   $(id).addEventListener('click', () => { put(u.value > .5 ? 0 : 1); try { localStorage.setItem(key, u.value); } catch (e) {} });
@@ -555,7 +557,7 @@ function guideStep(dt) {
   if (play && Math.abs(P.x - portal.x) < 1.5 && Math.abs(P.z - portal.z) < .5 && P.y < portal.y + 3 && swirlU.k.value > 1 && !LV.noRing) finish();
 }
 let riding = 0;
-const rideNow = () => { save(); play = false; mode = 'ride'; riding = 1; ARM.firing = false; for (const k in keys) keys[k] = false; $('hud').hidden = true; $('touch').style.display = 'none'; snd.hushTune(9999); snd.hush(true); RIDE7.go({ hero: NET ? NET.kind() : 0, two: !!(NET && NET.mate()), volume: $('vol').value / 100, pixels: U.uRetro.value > .5, covered() { riding = 2; }, end() { riding = 0; P.x = 0; P.z = -8; P.yaw = 0; L5_.rideEnd(); snd.hush(false); finish(); } }); };
+const rideNow = () => { save(); play = false; mode = 'ride'; riding = 1; ARM.firing = false; for (const k in keys) keys[k] = false; $('hud').hidden = true; $('touch').style.display = 'none'; snd.hushTune(9999); snd.hush(true); RIDE7.go({ hero: NET ? NET.kind() : 0, two: !!(NET && NET.mate()), volume: $('vol').value / 100, pixels: U.uRetro.value > .5, fine, covered() { riding = 2; }, end() { riding = 0; P.x = 0; P.z = -8; P.yaw = 0; L5_.rideEnd(); snd.hush(false); finish(); } }); };
 function finish() { P.z += (P.z > portal.z ? 1.6 : -1.6); done = true; if (NET) NET.unready(); snd.portal(); halt('page'); $('hud').hidden = $('menu').hidden = true; TA.ending(openRite); }
 // The magic map, shown at the end of a level (rite.js draws it).
 function openRite() {
@@ -684,7 +686,8 @@ function update(dt) {
 }
 let MENU = null; try { if (typeof makeMenuScene === 'function') MENU = makeMenuScene({ renderer, calm }); } catch (e) { console.warn('menu picture', e); } // the picture behind the menu (menu-scene.js), until the player walks in, also when a saved game waits
 function draw() { if (MENU && play) { MENU.drop(); MENU = null; } if (MENU) { MENU.draw(rt, cam.aspect); renderer.render(postS, postC); return; } SG.shadows(renderer); if (STAR4 && started) STAR4.reflect(renderer); if (L5_ && started) L5_.reflect(renderer); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.render(postS, postC); }
-function frame(t) { if (window.GAME.hold) return; requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (riding === 2) return; if (play || !started || riding) update(dt); if (MENU && !play) { if (started) postU.dark.value = fade = Math.max(0, fade - dt * .6); MENU.step(dt); } draw(); }
+const pace = ms => { if (U.uRetro.value > .5 || fine < .45) return; frameN++; spent += ms; if (ms > 42) slowN++; if (frameN < 90 && (spent < 5000 || frameN < 10)) return; if (slowN > frameN * .7) { fine *= .8; size(); } frameN = slowN = spent = 0; }; // most pictures slower than 24 a second for some seconds: one step less fine
+function frame(t) { if (window.GAME.hold) return; requestAnimationFrame(frame); const gone = t - last, dt = Math.min(.05, gone / 1000 || 0); last = t; if (riding === 2) return; if (gone < 1500) pace(gone); if (play || !started || riding) update(dt); if (MENU && !play) { if (started) postU.dark.value = fade = Math.max(0, fade - dt * .6); MENU.step(dt); } draw(); }
 
 /* ---------- start ---------- */
 window.GAME = { menu: () => MENU, signs: () => SG, tale: () => TA, star: () => STAR4, esc: () => ESC, six: () => SIX, life: () => L5_, hall: () => HALL, spiders: () => SPID, ends: () => aim && aim.u, scene, ev, net: () => NET, rite: () => RITE, LV, lore, MAGIC, openRite, travel, arms: () => ARM, vigil: () => VG, creatures: () => CR, wayBlue: () => way2, hides, snd, state, stroll, getAim: () => aim, toPath, pickPortal, items, inv, fx, burnt, cast, take, openPortal, nav, navAt, setMap, openBag, closeBag, burn, picks, regrid, portal: () => portal, PLACES, P, cam, update, draw, blocked, floorAt, walk, keys, found, renderer, setMood: i => { setMood(i, true); Object.assign(cur, JSON.parse(JSON.stringify((({ fog, top, amb, sun, shaft, far, moon }) => ({ fog, top, amb, sun, shaft, far, moon }))(MOODS[i])))); }, lamp: v => { lamp = v; }, begin, hold: false };

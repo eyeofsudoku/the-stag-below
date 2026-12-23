@@ -33,8 +33,8 @@ const RIDE7 = (() => {
 @media(pointer:coarse){#ride7 #r7-pz{display:block}#ride7 #r7-hint::before{content:"Tap"}}
 #ride7 #r7-end{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;background:#000}
 #ride7 #r7-end p{margin:0}`;
-  function build() { if (built) return; built = true; const st = document.createElement('style'); st.textContent = css; document.head.append(st); box = document.createElement('div'); box.id = 'ride7'; box.innerHTML = '<canvas id="r7-view" tabindex="0" aria-label="3D view of the ride. A and D steer the horse."></canvas><div id="r7-sub" aria-live="polite"><div id="r7-la"></div><div id="r7-en"></div></div><div id="r7-tip" role="status"></div><div id="r7-hint" hidden></div><i id="r7-ek" hidden></i><button id="r7-pz">Pause</button><button id="r7-jump" hidden>Jump</button><div id="r7-menu" hidden><div id="r7-panel"><h1>The ride</h1><div class="row"><button id="r7-go" class="big">Go on</button><button id="r7-again" hidden>From the gate</button></div><label class="lab">Sound<br><input id="r7-vol" type="range" min="0" max="100" value="80"></label><div class="row"><button id="r7-pixels" aria-pressed="true">Pixel look</button></div><div class="row" id="r7-jumps" hidden></div></div></div><div id="r7-end" hidden><button id="r7-end-ride"></button><button id="r7-end-again"></button></div>'; document.body.append(box); world(host); }
-  async function go(o) { if (busy) return; busy = true; build(); await host.ready; if (host.broken) { busy = false; o.end(); return; } host.end = () => { o.end(); setTimeout(() => { host.on = false; host.over = true; box.remove(); }, 60); }; const v = document.getElementById('r7-vol'); if (o.volume !== undefined) { v.value = Math.round(o.volume * 100); v.dispatchEvent(new Event('input')); } const px = document.getElementById('r7-pixels'); if (o.pixels !== undefined && (px.getAttribute('aria-pressed') === 'true') !== o.pixels) px.click(); host.setHero(o.hero ? 1 : 0); host.setTwo(!!o.two); await host.begin(); host.on = true; requestAnimationFrame(() => { box.classList.add('on'); setTimeout(o.covered, 1150); }); }
+  function build() { if (built) return; built = true; const st = document.createElement('style'); st.textContent = css; document.head.append(st); box = document.createElement('div'); box.id = 'ride7'; box.innerHTML = '<canvas id="r7-view" tabindex="0" aria-label="3D view of the ride. A and D steer the horse."></canvas><div id="r7-sub" aria-live="polite"><div id="r7-la"></div><div id="r7-en"></div></div><div id="r7-tip" role="status"></div><div id="r7-hint" hidden></div><i id="r7-ek" hidden></i><button id="r7-pz">Pause</button><button id="r7-jump" hidden>Jump</button><div id="r7-menu" hidden><div id="r7-panel"><h1>The ride</h1><div class="row"><button id="r7-go" class="big">Go on</button><button id="r7-again" hidden>From the gate</button></div><label class="lab">Sound<br><input id="r7-vol" type="range" min="0" max="100" value="80"></label><div class="row"><button id="r7-pixels" aria-pressed="false">Pixel look</button></div><div class="row" id="r7-jumps" hidden></div></div></div><div id="r7-end" hidden><button id="r7-end-ride"></button><button id="r7-end-again"></button></div>'; document.body.append(box); world(host); }
+  async function go(o) { if (busy) return; busy = true; build(); await host.ready; if (host.broken) { busy = false; o.end(); return; } host.end = () => { o.end(); setTimeout(() => { host.on = false; host.over = true; box.remove(); }, 60); }; const v = document.getElementById('r7-vol'); if (o.volume !== undefined) { v.value = Math.round(o.volume * 100); v.dispatchEvent(new Event('input')); } const px = document.getElementById('r7-pixels'); if (o.pixels !== undefined && (px.getAttribute('aria-pressed') === 'true') !== o.pixels) px.click(); host.fine = o.fine; dispatchEvent(new Event('resize')); host.setHero(o.hero ? 1 : 0); host.setTwo(!!o.two); await host.begin(); host.on = true; requestAnimationFrame(() => { box.classList.add('on'); setTimeout(o.covered, 1150); }); }
   function world(host) {
 let STAR4 = null;
 const WORLD = { seed: 7, pines: 520, oaks: 95, deadTrees: 90, ferns: 1300, mist: 64 };
@@ -175,7 +175,7 @@ const TEX = {
 };
 const NL = 9;
 const U = {
-  uTime: { value: 0 }, uRes: { value: new THREE.Vector2(400, 260) }, uRetro: { value: 1 }, uWarp: { value: 0 },
+  uTime: { value: 0 }, uRes: { value: new THREE.Vector2(400, 260) }, uRetro: { value: 0 },
   uFogOut: { value: new THREE.Vector3() }, uFogIn: { value: new THREE.Vector3(.02, .03, .03) }, uFar: { value: 40 },
   uGl: { value: new THREE.Vector3() }, uAmb: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(.5, .7, .4).normalize() },
   uAmbIn: { value: new THREE.Vector3(.17, .2, .19) }, uGrade: { value: new THREE.Vector3(1, 1, 1) }, uGradeK: { value: 0 },
@@ -184,9 +184,9 @@ const U = {
 };
 const VS = `
 attribute vec3 tint; attribute float sky;
-uniform float uTime,uWarp,uFar,uSway,uFlow,uAddV; uniform vec2 uRes;
+uniform float uTime,uFar,uSway,uFlow,uAddV; uniform vec2 uRes;
 uniform vec3 uAmb,uSun,uDir,uAmbIn; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}];
-varying vec3 vC; varying vec3 vT; varying vec3 vW; varying float vFog; varying float vSky;
+varying vec3 vC; varying vec2 vT; varying vec3 vW; varying float vFog; varying float vSky;
 #ifdef TRI
 varying vec3 vP;
 #endif
@@ -209,15 +209,13 @@ void main(){
   vC=uAddV>.5?tint:t*min(l,vec3(1.15)); vSky=sky;
   vec4 v=viewMatrix*w; vFog=clamp((length(v.xyz)-3.)/(uFar-3.),0.,1.); vFog=1.-pow(1.-vFog,1.7);
   vec4 c=projectionMatrix*v;
-  if(uWarp>.5&&c.w>.05){ vec2 h=uRes*.5; c.xy=floor(c.xy/c.w*h+.5)/h*c.w; }
-  float k=mix(1.,c.w,uWarp*.55);
-  vT=vec3((uv+vec2(0.,uTime*uFlow))*k,k);
+  vT=uv+vec2(0.,uTime*uFlow);
   gl_Position=c;
 }`;
 const FS = `
 uniform sampler2D map; uniform vec3 uFogOut,uFogIn,uGrade; uniform float uCut,uAlpha,uGlow,uAdd,uGradeK,uRaw;
 uniform sampler2D uShade; uniform mat4 uShadeM; uniform vec4 uShadeP; uniform float uShadeK;
-varying vec3 vC; varying vec3 vT; varying vec3 vW; varying float vFog; varying float vSky;
+varying vec3 vC; varying vec2 vT; varying vec3 vW; varying float vFog; varying float vSky;
 #ifdef TRI
 varying vec3 vP;
 #endif
@@ -232,7 +230,7 @@ void main(){
     vec3 a=pow(abs(normalize(cross(dFdx(vP),dFdy(vP))))+.001,vec3(6.)); a/=a.x+a.y+a.z; vec3 q=vP/2.3;
     vec4 t=texture2D(map,q.zy*vec2(-1.,1.)+vec2(.37,.31))*a.x+texture2D(map,vec2(q.x,-q.z)+.2)*a.y+texture2D(map,q.xy)*a.z;
   #else
-    vec4 t=texture2D(map,vT.xy/vT.z);
+    vec4 t=texture2D(map,vT);
   #endif
   if(t.a<uCut) discard;
   t.rgb=mix(t.rgb,dot(t.rgb,vec3(.34,.42,.24))*uGrade,uGradeK*(1.-uRaw));
@@ -842,7 +840,7 @@ const postU = { t: { value: rt.texture }, r: U.uRes, k: U.uRetro, dark: { value:
   fragmentShader: `varying vec2 v;uniform sampler2D t;uniform vec2 r;uniform float k,dark,white;
   float b2(vec2 a){a=floor(a);return fract(a.x/2.+a.y*a.y*.75);} float b4(vec2 a){return b2(.5*a)*.25+b2(a);}
   void main(){vec3 c=texture2D(t,v).rgb;c*=1.-.42*pow(length(v-.5)*1.3,2.4);c=mix(c,vec3(1.,.97,.9),white);if(k>.5){c=floor(c*31.+b4(v*r))/31.;} gl_FragColor=vec4(c*(1.-dark),1.);}` })); post.frustumCulled = false; postS.add(post);
-function size() { const w = innerWidth, h = innerHeight, H = U.uRetro.value > .5 ? 270 : Math.min(720, h), W = Math.max(1, Math.round(H * w / h)); renderer.setSize(W, H, false); rt.setSize(W, H); U.uRes.value.set(W, H); cam.aspect = w / h; }
+function size() { const w = innerWidth, h = innerHeight, px = U.uRetro.value > .5, H = px ? 270 : Math.round(Math.max(360, Math.min(1080, h * Math.min(devicePixelRatio || 1, 2)) * (host.fine || 1))), W = Math.max(1, Math.round(H * w / h)); canvas.style.imageRendering = px ? '' : 'auto'; if (rt.samples !== (px ? 0 : 4)) { rt.samples = px ? 0 : 4; rt.dispose(); } renderer.setSize(W, H, false); rt.setSize(W, H); U.uRes.value.set(W, H); cam.aspect = w / h; }
 addEventListener('resize', size); size(); U.uFogIn.value.set(.05, .06, .09);
 const M = await (await fetch('ride7.json' + host.fresh)).json(), PT = M.parts, END = M.ride_ends, BOX = M.music_box_starts, STOP = Math.min(BOX, END + 3.2);
 const partAt = t => { let i = 0; while (i < PT.length - 1 && t >= PT[i].end) i++; return i; }, first = w => { const i = PT.findIndex(p => p.what === w); return i < 0 ? PT.length - 4 : i; }, T0 = i => PT[clamp(i, 0, PT.length - 1)].start;
