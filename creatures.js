@@ -117,7 +117,7 @@ function makeCreatures(C) {
     hurt(g) { if (!g.on) return; if (g.far) { g.flash = .3; snd.sizzle(); C.hitFar(g.id); return; } if (--g.hp <= 0) kill(g); else { g.flash = .3; g.push = .22; snd.sizzle(); } }, dome: () => dome, shown(v) { const was = pet.G.visible; pet.G.visible = v; return was; }, calm: () => pets.met && storm < .2 && !gobs.some(g => g.on), startStorm: () => { if (!pets.met || stormOn > 0) return; stormOn = 24; snd.chirp(1); snd.dome(); },
     opened(id) { if (id === 10) { freed = true; snd.chirp(0); C.tip('cell', 'Two eyes look up at you.', 0); } },
     found(n) { if (n === 'The goblin fires' && pets.met) raidT = Math.min(raidT, 2.5); else if (n === 'The goblin fires') C.toast('The fire is warm. Nobody is home.'); },
-    state: () => ({ met: pets.met, rain: stage.rain, raid: stage.raid }), load(s) { if (s.met) { pets.met = true; [pets.x, pets.z, pets.y] = [P.x, P.z, P.y]; raidT = 30; stormT = 50; } Object.assign(stage, { rain: s.rain || 0, raid: s.raid || 0 }); },
+    pets, state: () => ({ met: pets.met, rain: stage.rain, raid: stage.raid }), load(s) { if (s.met) { pets.met = true; [pets.x, pets.z, pets.y] = [P.x, P.z, P.y]; raidT = 30; stormT = 50; } Object.assign(stage, { rain: s.rain || 0, raid: s.raid || 0 }); },
     step(dt, play) {
       T += dt; domeU.t.value = T; const foe = play ? gobStep(dt) : null; petStep(dt, foe && Math.hypot(foe.G.position.x - P.x, foe.G.position.z - P.z) < 13 ? foe : null); globStep(dt); if (!play) return;
       // crying, until you are together

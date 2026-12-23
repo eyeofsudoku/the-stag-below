@@ -9,10 +9,10 @@ if (LV.n === 1) { // on the outside of the hollow oak: five old cuts and a nail
   const k = KEEP_AT, f = underTemple(k.x, k.z, k.near) ? LV.floor(k.x, k.z, k.near) : groundH(k.x, k.z); k.f = f; beam(B('carved'), [k.x, f - .4, k.z], [k.x, f + .5, k.z], .42, .34, 6, { sky: f < groundH(k.x, k.z) - 2 ? 0 : 1, k: 1.3 }); posts.push({ x: k.x, z: k.z, r: .36, y0: f - .5, y1: f + .5, hid: 1 });
 }
 function makeTale(C) {
-  const { P, scene, snd } = C, L = LV.n, $ = id => document.getElementById(id), kept = new Set(), pages = new Set(), seen = new Set(), NAMES = { 1: 'The Stag Below', 2: 'The Blue Hollow', 3: 'The Green Below', 4: 'The Ashen Star', 5: 'The Drowned Cathedral' }; let max = L;
+  const { P, scene, snd } = C, L = LV.n, $ = id => document.getElementById(id), kept = new Set(), pages = new Set(), seen = new Set(), NAMES = { 1: 'The Stag Below', 2: 'The Blue Hollow', 3: 'The Green Below', 4: 'The Ashen Star', 5: 'The Drowned Cathedral', 6: 'The House of Memories' }; let max = L;
   const words = (t, n) => t.replaceAll('{her}', TALE.her).replace(/\{k\|([^|}]*)\|([^}]*)\}/g, (_, a, b) => kept.has(n) ? a : b), page = n => words(TALE.pages[n], n);
   const save = () => { try { localStorage.setItem(C.key + 'tale', JSON.stringify(state())); } catch (e) {} }, state = () => ({ kept: [...kept], pages: [...pages], seen: [...seen], max });
-  const load = d => { if (!d || typeof d !== 'object') return; for (const [k, s] of [['kept', kept], ['pages', pages]]) if (Array.isArray(d[k])) d[k].forEach(n => TALE.keep[n] && s.add(+n)); if (Array.isArray(d.seen)) d.seen.forEach(n => seen.add(String(n))); max = Math.min(5, Math.max(max, +d.max || 1)); };
+  const load = d => { if (!d || typeof d !== 'object') return; for (const [k, s] of [['kept', kept], ['pages', pages]]) if (Array.isArray(d[k])) d[k].forEach(n => TALE.keep[n] && s.add(+n)); if (Array.isArray(d.seen)) d.seen.forEach(n => seen.add(String(n))); max = Math.min(6, Math.max(max, +d.max || 1)); };
   { let own = null; try { own = JSON.parse(localStorage.getItem(C.key + 'tale')); } catch (e) {} load(own); load(C.bag); // levels that were finished before there was a journal
     for (const n in TALE.pages) try { const s = JSON.parse(localStorage.getItem(C.key + n)); if (s) max = Math.max(max, +n); if (s && s.done || C.gifts[n]) pages.add(+n); } catch (e) {} save(); }
 
@@ -24,8 +24,9 @@ function makeTale(C) {
   let knocked = -99; if (K && K.mark) { const m = K.at(2.9, 0, 0); uses.push({ x: m[0], y: m[1], z: m[2], r: 2.2, on: () => kept.has(L) && T0 - knocked > 6.5, verb: () => TALE.ui.knock, act() { knocked = T0; snd.knock(3, 'wood', .7); setTimeout(() => snd.knock(2, 'under', 1), 3300); } }); }
 
   /* ---------- the page ---------- */
-  function show(n, then) {
-    const R = $('page'), p = $('page-text'), b = $('page-go'); let done = false, t0 = 0; p.textContent = ''; page(n).split(' ').forEach((w, i) => { const s = document.createElement('span'); s.textContent = w + ' '; s.style.animationDelay = `${.5 + i * .15}s`; p.append(s); }); R.classList.remove('all'); R.hidden = false; snd.start(); snd.hush(false); snd.paper(); snd.box(.5); t0 = performance.now();
+  const show = (n, then) => sheet(page(n), then);
+  function sheet(text, then) {
+    const R = $('page'), p = $('page-text'), b = $('page-go'); let done = false, t0 = 0; p.textContent = ''; p.style.fontSize = text.length > 330 ? 'clamp(17px,min(2.4vw,3.7vh),25px)' : ''; text.split(' ').forEach((w, i) => { const s = document.createElement('span'); s.textContent = w + ' '; s.style.animationDelay = `${.5 + i * .15}s`; p.append(s); }); R.classList.remove('all'); R.hidden = false; snd.start(); snd.hush(false); snd.paper(); snd.box(.5); t0 = performance.now();
     const go = () => { if (done) return; if (!R.classList.contains('all') && performance.now() - t0 < 600 + p.childNodes.length * 150) { R.classList.add('all'); return; } done = true; R.hidden = true; R.onclick = null; snd.paper(); then(); }; R.onclick = go; b.focus(); // the first press shows the whole page, the second turns it
   }
   // Is there a page to read before the magic map? Only the first time.
@@ -35,11 +36,11 @@ function makeTale(C) {
   let T0 = 0, tuneT = 2, humT = 40, knockT = 6, told = false, hums = 0; const line = $('line');
   function whisper(w = TALE.whisper[L], g) { snd.whisper(w[1], g); line.textContent = w[0]; line.classList.add('on'); setTimeout(() => line.classList.remove('on'), 4200); }
   return {
-    speak: whisper, uses, kept, pages, page, ending, state, max: () => max, name: n => NAMES[n], seen: k => seen.has(k), again: (...k) => { k.forEach(q => seen.delete(q)); save(); }, once: k => { if (seen.has(k)) return false; seen.add(k); save(); return true; },
+    speak: whisper, sheet, uses, kept, pages, page, ending, state, max: () => max, name: n => NAMES[n], seen: k => seen.has(k), again: (...k) => { k.forEach(q => seen.delete(q)); save(); }, once: k => { if (seen.has(k)) return false; seen.add(k); save(); return true; },
     event(id, quiet, who) { if (id === 'k') take(quiet, who); },
     opened() { setTimeout(() => snd.knock(2, 'under', 1.1), 2600); },
     step(dt, T, play) {
-      T0 = T; const on = it && !kept.has(L), d = it ? Math.hypot(P.x - it[0], P.z - it[2], P.y + 1 - it[1]) : 99; thing.visible = on && d < 26; shine.visible = on && d < 30; sight.visible = on && C.sight() && d < 48; if (on) { const b = Math.sin(T * 1.5); thing.position.y = it[1] + (K.mark ? 0 : b * .03); const k = .95 + b * .12; shine.scale.set(k, k, 1); if (sight.visible) { const q = 1 + d * .05; sight.scale.set(q, q, 1); } }
+      T0 = T; const on = !!it && !kept.has(L), d = it ? Math.hypot(P.x - it[0], P.z - it[2], P.y + 1 - it[1]) : 99; thing.visible = on && d < 26; shine.visible = on && d < 30; sight.visible = on && C.sight() && d < 48; if (on) { const b = Math.sin(T * 1.5); thing.position.y = it[1] + (K.mark ? 0 : b * .03); const k = .95 + b * .12; shine.scale.set(k, k, 1); if (sight.visible) { const q = 1 + d * .05; sight.scale.set(q, q, 1); } }
       if (!play) return;
       if (on && !K.mark && (tuneT -= dt) < 0 && d < 15) { tuneT = 8.5; snd.box(clamp(1.15 - d / 15)); if (LV.n > 1) C.tip('tune', TALE.ui.near, 0); }
       if (on && K.mark && (knockT -= dt) < 0 && d < 34) { knockT = 13; snd.knock(3, 'wood', .5 * clamp(1.2 - d / 34)); setTimeout(() => snd.knock(2, 'under', clamp(1.3 - d / 34)), 2700); }
