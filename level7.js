@@ -1,5 +1,5 @@
 U.uGrade.value.set(1.0, .95, .88); U.uGradeK.value = .55; U.uFogIn.value.set(.020, .017, .016); _s = 91; FLAME = [1.45, .72, .28];
-const ROAD = { shore: -15, end: -31, w: 6.5 }, WATER7 = -.05;
+const ROAD = { shore: -15, end: -34, w: 6.5 }, WATER7 = -.05;
 const FLOOR7 = (x, z, deep) => { const side = smooth((Math.abs(x) - 4) / 3), edge = ROAD.shore + side * (noise(x * .33 + 40, 3, 711) - .35) * 7, up = side * (.04 + .30 * noise(x * .5 + 20, z * .5 + 60, 712)) * smooth((z - edge) / 2.5), dip = Math.max(0, edge - z) * .10; return Math.max(deep ? -1 : -.18, up - dip); };
 const TREES7 = new Batch();
 const ST7 = { open: false, shut: false };
@@ -182,7 +182,7 @@ MAT.rib7 = temple7(mat(makeTex(32, 32, (x, y) => scl([238, 232, 220], .84 + ((x 
 LIT7.uGust = { value: 0 }; MAT.rib7.uniforms.uGust = LIT7.uGust;
 MAT.rib7.vertexShader = MAT.rib7.vertexShader.replace('uniform float uCan', 'uniform float uGust;\nuniform float uCan').replace('w.x+=sin(uTime*1.1+w.x*.4+w.z*.3)*uSway*uv.y;', `{ float s1=sin(uTime*.75+w.z*.21+w.y*.16)*.5+.5,s2=sin(uTime*2.3+w.z*.4-w.y*.42)*.5+.5; float k=sky*(.45*s1+uGust*(.55*s1+.75*s2)); w.x-=sign(w.x+.001)*k*step(${(COLX - 4).toFixed(1)},abs(w.x)); w.xz+=(1.-step(${(COLX - 4).toFixed(1)},abs(w.x)))*k*vec2(sin(uTime*.6+w.y*.3),cos(uTime*.5+w.y*.24))*.6; w.y+=sky*uGust*.35*sin(uTime*1.7+w.x*.3+w.z*.2); }`).replace(',sky);', ',0.);').replace('vSky=sky', 'vSky=0.').replace('vC=uAddV', 'l=mix(l,vec3(dot(l,vec3(.4,.4,.2))),.25)+vec3(.20,.180,.150)*uCan+vec3(.014,.022,.038); vC=uAddV');
 {
-  const r = ROOMS[8]; room7(r, 'brick', 'flag', 'brick', { s: [[0, 1.8, 4.6]], e: [[6.55, .95, 2.9]] }); wall7('brick', 'x', 1.1, -7, 7, 6.5, 1, [[0, 2.2, 5.3]]); archWall('x', 0, 11.7, 1.8, 3, 5.4, .3, O7); door7('x', 6.55, .95, 2.9, 7, 8.2, 'brick', 'flag'); solid7(7, 8.2, 2.9, 9, 5.6, 7.5);
+  const r = ROOMS[8]; room7(r, 'brick', 'flag', 'brick', { n: [[0, 2.2, 5.3]], s: [[0, 1.8, 4.6]], e: [[6.55, .95, 2.9]] }); flat7('flag', -2.4, 2.4, .98, 1.12, 0); archWall('x', 0, 11.7, 1.8, 3, 5.4, .3, O7); door7('x', 6.55, .95, 2.9, 7, 8.2, 'brick', 'flag'); solid7(7, 8.2, 2.9, 9, 5.6, 7.5);
   for (const s of [-1, 1]) for (const z of [3.2, 10]) column(s * 5.6, z, 0, 6.5, .42, true, O7); for (let i = 0; i < 6; i++) { const z = 1.4 + i * 2; beam(B('bark'), [-7, 6.3, z], [7, 6.3, z], .16, .16, 5, { sky: 0, k: .9 }); }
   box(-6.98, 0, 5.1, -6.7, 3.6, 8.3, 'brick', { ...O7, k: 1.35 }); torch(-6.5, 2.7, 4.6); torch(-6.5, 2.7, 8.8); torch(6.6, 2.6, 9); for (let i = 0; i < 5; i++) candle(-6.2 + (i % 2) * .25, 0, 5.4 + i * .62, .1 + (i % 3) * .08); lamp3(0, 3.6, 4.6, 9.5, [1.0, .60, .32], .75);
   const c = ROOMS[9]; room7(c, 'brick', 'flag', 'plank7', { w: [[6.55, .95, 2.9]] }, { k: 1.05 }); box(14.9, 0, 5.3, 16.3, .95, 8.1, 'carved', { ...O7, fit: 2, k: 1.3 }); box(14.7, .95, 5.1, 16.5, 1.06, 8.3, 'flag', O7); box(13, 0, 4.4, 17, .18, 9, 'flag', { ...O7, k: 1.1 }); box(12.0, 0, 6, 12.7, .34, 7.4, 'plank7', O7); box(12.0, .34, 6, 12.7, .42, 7.4, 'bed7', { sky: 0, tint: [.24, .05, .06], ghost: 1 });
@@ -214,7 +214,7 @@ const LV = {
   n: 7, name: 'The Black Mass', enter: 'Open your eyes', intro: 'Level 7. You are lying on stone. There are trees, and a sky, and something about the sky is wrong.',
   start: [-36.4, 89.5, -Math.PI / 2], startY: RISE, cam: [-36.2, 1.5 + RISE, 89.5, -1.45, .10], mood: 0, lamp: true, lampC: [.78, .60, .40], flame: 0xffb050, creatures: true, calm: true, far: 420, ambIn: [.045, .032, .036], fountains: [], foe: 'people', signs: [], cap: 2.4, top: 9.5, still: () => true,
   portalAt: { x: 0, y: 0, z: -12 }, portalOn: () => !!L5 && L5.ready(), noRing: true, below: p => p.z < 5, noTune: true,  out: () => false,
-  solid(x, z) { if (z < .9) return Math.abs(z) < 1.8 && Math.abs(x) < 2.2 - .34 ? !ST7.open : !ST7.open || z < ROAD.end || Math.abs(x) > ROAD.w || z > -1.2; if (z < 1.6 && Math.abs(x) < 1.86) return false; return !inR7(x, z); },
+  solid(x, z) { if (z < .9) return Math.abs(z) < 1.8 && Math.abs(x) < 2.2 - .34 ? !ST7.open : !ST7.open || z < ROAD.end || Math.abs(x) > lerp(ROAD.w, 4.2, clamp((-20 - z) / 11)) || z > -1.2; if (z < 1.6 && Math.abs(x) < 1.86) return false; return !inR7(x, z); },
   roof(x, z) { if (z < 1.1) return z > -1.2 ? 4 : 60; const r = inR7(x, z, 0); if (!r) return 4; if (up7(x, z)) return r[4] + RISE; return r === ROOMS[7] && Math.abs(x) > COLX - 1 ? 24 : r[4]; },
   floor: (x, z) => z < 1 ? FLOOR7(x, z) : (up7(x, z) ? RISE : Math.abs(x) < STAIR.w + .5 && z > STAIR.z0 && z <= 62 ? RISE * clamp((z - STAIR.z0) / (STAIR.z1 - STAIR.z0)) : 0) + (z > 64 && z < 75.5 && Math.abs(x) < 6.6 ? -.42 * smooth((z - 64) / 1.7) * smooth((75.5 - z) / 1.7) : 0),
   inside: () => 1, surf: p => p.x < -12 && p.z > 85 ? 'leaf' : Math.abs(p.x) > 12 && p.z > 74.5 ? 'mud' : 'stone', brook: p => p.z < 0 ? clamp((-p.z - 6) / 12) * .25 : clamp(1 - Math.hypot(p.x, p.z - 70) / 10) * .6, event: (id, quiet, who) => { if (L5) L5.event(id, quiet, who); },
