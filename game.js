@@ -575,7 +575,7 @@ function systems(dt) {
   // hiding spots: open, shut again once refilled and you are far away, and give a rare glint up close
   for (const h of hides) {
     const dx = h.x - P.x, dz = h.z - P.z, d = Math.hypot(dx, h.y - py, dz), had = h.secret && items.has(h.what); if (h.wait > 0) h.wait -= dt; else if (!h.secret && h.opened && d > 25) h.opened = false;
-    const to = h.opened || had ? 1 : 0; if (h.k !== to) { h.k = to ? Math.min(1, h.k + dt * 1.7) : 0; h.m.open(h.k); }
+    const to = h.opened || had ? 1 : 0; if (h.k !== to) { h.k = to ? Math.min(1, h.k + dt * (h.type === 'stone' ? 1.05 : 1.7)) : 0; h.m.open(h.k); }
     h.m.G.visible = d < 48; h.g.visible = !to && started && d < 5; if (h.g.visible) { const k = .55 * Math.max(0, Math.sin(T * 1.3 + h.x * 3)) ** 10; h.g.scale.set(k + .001, k + .001, 1); }
     if (!to && play && d < bd && (!h.m.front || -dx * h.m.front[0] - dz * h.m.front[1] > .05) && (d < 1 || (dx * fxs + dz * fzs) / (Math.hypot(dx, dz) || 1) > .45)) { bd = d; aim = h; }
   }

@@ -78,11 +78,11 @@ function makeVigil(C) {
         let wl = 0; if (!open && !f.priest) { wl = Math.max(edge(ph), edge(pl) * (1 - near)) * calm; lay(up1, edge(ph) > 0 ? ph : pl, wl); lay('bow', pb, edge(pb) * (1 - near) * calm * (.72 + .28 * hash(f.i, 9, 4))); }
         if (f.priest) { f.pr += ((open ? (f.go ? 0 : lerp(.9, .15, kn)) : 1) - f.pr) * Math.min(1, dt * 1.5); lay('lift1', .47 + Math.sin(clock * .55) * .06, f.pr); }
         lay('kneel', f.kn, smooth(clamp(f.kn * 6)));
-        if (!f.priest && f.hold > .02 && open) for (const s of [0, 1]) S.arm(s, -.62 - .1 * kn, -.2, 1, f.hold);
+        if (!f.priest && f.hold > .02 && open) for (const s of [0, 1]) S.arm(s, -.62 - .1 * kn, -.31, 1, f.hold); // both hands close round the candle
         // The head: with the movement, a little lowered. But when they look at you, it is turned to you whatever the body does.
         f.hw += ((st ? 1 : 0) - f.hw) * r; if (!open) o.head.rotateX((.24 + .16 * calm) * (1 - wl) + .3 * kn); else o.head.rotateX(.34 + .1 * kn);
         if (f.hw > .002) { QA.setFromEuler(EU.set(f.hp, f.hy, (hash(f.i, 7, 9) - .5) * .34 * (open ? .6 : still), 'YXZ')); QB.copy(o.hip.quaternion).multiply(o.chest.quaternion).invert().multiply(QA); o.head.quaternion.slerp(QB, f.hw * (open ? .6 : 1)); }
-        S.settle(); if (open && !f.priest) { M4.makeTranslation(S.tip.x, S.tip.y, S.tip.z); const h = f.hold > .3 ? 1 : 0; M4.scale(new THREE.Vector3(h, h, h)); CAN.setMatrixAt(i, M4); const fl = .85 + .15 * Math.sin(clock * 9 + f.i * 2); S.light.value.set(S.tip.x, S.tip.y + .1, S.tip.z, h ? 1.7 * fl : .1); } else { M4.makeScale(0, 0, 0); CAN.setMatrixAt(i, M4); }
+        S.settle(); if (open && !f.priest) { S.between(S.tip); S.tip.y += .065; M4.makeTranslation(S.tip.x, S.tip.y, S.tip.z); const h = f.hold > .3 ? 1 : 0; M4.scale(new THREE.Vector3(h, h, h)); CAN.setMatrixAt(i, M4); const fl = .85 + .15 * Math.sin(clock * 9 + f.i * 2); S.light.value.set(S.tip.x, S.tip.y + .1, S.tip.z, h ? 1.7 * fl : .1); } else { M4.makeScale(0, 0, 0); CAN.setMatrixAt(i, M4); }
       }); if (open) { CAN.instanceMatrix.needsUpdate = true; down = most; }
       // you cannot walk through them
       if (open && play) for (const f of F) { const a = P.x - f.x, b = P.z - f.z, r = Math.hypot(a, b); if (r < .52 && r > .001 && Math.abs(P.y - f.y1) < 1.6) { const x = f.x + a / r * .52, z = f.z + b / r * .52; if (!C.blocked(x, z, P.y, 1)) { P.x = x; P.z = z; } } }

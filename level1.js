@@ -38,8 +38,8 @@ const HIDES = [
   ['urn', -59, -6.7, 1, 0, 48],                      // the green arch, behind its wing
   ['slab', 25, 72, .3, 0, 37],                       // the drowned garden, on the mossy stone
   ['leaves', -12.5, 75.5, .8, 0, 42],                // inside the hollow oak
-  ['stone', 14.38, 36.45, .5, N_, 43],               // the well, on the far side
-  ['stone', -19.7, 58.4, 1, N_, 44],                 // the leaning graves, behind the crypt
+  ['stone', 14.38, 36.45, .82, N_, 43],               // the well, on the far side
+  ['stone', -19.7, 58.4, 1.75, N_, 44],                 // the leaning graves, behind the crypt
   ['log', 20.6, 59.8, .8, .5, 46],                   // the cold camp, behind the tent
   ['log', -18, 10.6, .8, 2.2, 47],                   // the crow tree
   ['urn', 60.2, 15.7, .5, 0, 40],                    // the spring, beside the falling water

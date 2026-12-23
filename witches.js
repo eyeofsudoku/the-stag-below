@@ -97,7 +97,8 @@ const WITCH = (() => {
     if (name === 'pale') { b.on = () => [[BONE.chest, 1]]; for (let i = 0; i < 6; i++) { const p = k => { const a = (k / 6 - .5) * 2.6; return [Math.sin(a) * .04, J.head[1] - .13 - Math.cos(a) * .04, .172]; }; beam(b, p(i), p(i + 1), .008 + .004 * Math.min(i, 6 - i), .008 + .004 * Math.min(i + 1, 5 - i), 4, o([1.1, 1.12, 1.25])); } }
     return robes[name] = b.geo();
   }
-  const lightVS = SKIN_VS.replace('void main(){', 'uniform vec4 uTL;uniform vec3 uTC;\nvoid main(){').replace('vC=uAddV', '{ vec3 d=uTL.xyz-w.xyz; float r=length(d),a=max(0.,1.-r/uTL.w); l+=uTC*a*a*(.22+.95*max(dot(n,d/max(r,.01)),0.)); }\n  vC=uAddV');
+  // Only the hem of a robe stirs in the wind. Everything higher keeps to the body, so that a skull stays with its face and a sleeve with its hand.
+  const lightVS = SKIN_VS.replace('void main(){', 'uniform vec4 uTL;uniform vec3 uTC;\nvoid main(){').replace('*uSway*uv.y', '*uSway*uv.y*(1.-smoothstep(.15,.7,position.y))').replace('vC=uAddV', '{ vec3 d=uTL.xyz-w.xyz; float r=length(d),a=max(0.,1.-r/uTL.w); l+=uTC*a*a*(.22+.95*max(dot(n,d/max(r,.01)),0.)); }\n  vC=uAddV');
   // name: one of the styles. far: seen across the whole plain, so the mist must not swallow it.
   function make(name, { scale = 1, far = 0, torch = 0, broom = 0, staff = 0 } = {}) {
     const id = STYLES[name].id, S = makeHero(id === 'rook' ? 1 : 0), bare = STYLES[name].bare, c = bare ? { g: masks().g, t: masks().t[0] } : paint(name), me = S.G.children[0], m = me.material, o = S.o, J = data(id).J, light = { value: new THREE.Vector4(0, -99, 0, 1) }, tone = { value: new THREE.Vector3(1.5, .72, .28) };
@@ -111,6 +112,9 @@ const WITCH = (() => {
     if (broom) { S.broom = wood(b => { beam(b, [0, 0, -.7], [0, .03, 1.15], .02, .017, 6, W); beam(b, [0, 0, -.68], [0, 0, -.78], .03, .055, 7, { sky: .8, tint: [.5, .22, .12] }); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = .025 + .09 * Math.sqrt(i / 16); beam(b, [Math.cos(a) * r * .4, Math.sin(a) * r * .4, -.76], [Math.cos(a) * r * 1.5, Math.sin(a) * r * 1.3 - .03, -1.32 - hash(i, 8, 77) * .16], .016, .005, 4, { sky: .8, tint: [.42 + hash(i, 9, 78) * .16, .31, .17] }); } }, o.hip); S.broom.position.set(0, -.1, .04); }
     // Holds a torch or staff upright whatever the arm does. Call after changing joints.
     S.settle = () => { S.plumb(grip); S.sync(); if (S.end) S.tip.set(0, S.end, 0).applyMatrix4(grip.matrixWorld); };
+    const PALM = ['loR', 'loL'].map((b, i) => new THREE.Vector3((i ? 1 : -1) * Math.abs(J.hand[0]) - J[b][0], J.hand[1] - J[b][1], J.hand[2] - J[b][2])), PV = new THREE.Vector3();
+    // The place between the two hands, where a candle is held. Call after settle.
+    S.between = v => { o.loL.updateWorldMatrix(true, false); return v.copy(PALM[0]).applyMatrix4(o.loR.matrixWorld).add(PV.copy(PALM[1]).applyMatrix4(o.loL.matrixWorld)).multiplyScalar(.5); };
     // a: 0 hangs, 1 lifted straight up, both arms or one
     S.arm = (i, x, z, bend, k = 1) => { S.bend(i ? o.upL : o.upR, x, 0, (i ? 1 : -1) * z, k); S.bend(i ? o.loL : o.loR, -bend, 0, 0, k); };
     S.ride = (T, k) => { o.hip.rotation.set(.12, 0, 0); o.hip.position.y = J.hip[1]; o.chest.rotation.set(.42 + Math.sin(T * 1.3 + k) * .04, 0, 0); o.head.rotation.set(-.42, Math.sin(T * .5 + k) * .25, 0); for (const [u, l, s] of [[o.ulR, o.llR, -1], [o.ulL, o.llL, 1]]) { u.rotation.set(-1.02, 0, s * .16); l.rotation.set(1.45 + Math.sin(T * 1.7 + s + k) * .07, 0, 0); } S.arm(0, -1.02, -.16, .22); S.arm(1, -1.18, -.16, .16); o.x.rotation.x = -.9 + Math.sin(T * 6 + k) * .12; S.sync(); };

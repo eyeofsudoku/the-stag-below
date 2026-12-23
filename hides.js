@@ -15,9 +15,9 @@ function makeHide(kind, x, y, z, face, sky, floorNear) {
     const lid = part(B => { beam(B('rock'), [0, 0, 0], [0, .06, 0], .25, .22, 9, c); beam(B('rock'), [0, .06, 0], [0, .15, 0], .05, .07, 6, c); }, [0, .705, 0]);
     item = [0, 1, 0]; open = k => { const e = ease(k); lid.position.set(e * .46, .705 + Math.sin(e * 3.14) * .3 - e * .47, e * .1); lid.rotation.z = -e * 1.15; };
     posts.push({ x, z, r: .24, y0: y, y1: y + .72, hid: 1 });
-  } else if (kind === 'stone') { // sits a little proud of its wall, and a little paler
-    part(B => quad(B('rock'), [-.3, -.18, .012], [.3, -.18, .012], [.3, .18, .012], [-.3, .18, .012], [[0, 0], [1, 0], [1, 1], [0, 1]], dark));
-    const s = part(B => block(B('flag'), [-.33, -.2, -.02], [.33, .2, .075], { k: 1.45 })), drop = Math.min(1.2, G.position.y - floorNear(x + Math.sin(face) * .4, z + Math.cos(face) * .4, y) - .2);
+  } else if (kind === 'stone') { // sits a little proud of its wall, a little paler, with a dark gap all round
+    part(B => quad(B('rock'), [-.355, -.225, .012], [.355, -.225, .012], [.355, .225, .012], [-.355, .225, .012], [[0, 0], [1, 0], [1, 1], [0, 1]], dark));
+    const s = part(B => block(B('flag'), [-.33, -.2, -.02], [.33, .2, .075], { k: 1.7 })), drop = Math.min(1.2, G.position.y - floorNear(x + Math.sin(face) * .4, z + Math.cos(face) * .4, y) - .2);
     item = [0, 0, .16]; open = k => { const a = ease(Math.min(1, k * 2.2)), b = clamp((k - .45) / .55); s.position.set(b * .52, -b * b * drop, a * .24); s.rotation.set(b * .5, b * .5, 0); };
   } else if (kind === 'slab') {
     part(B => quad(B('rock'), [-.4, .02, .4], [.4, .02, .4], [.4, .02, -.4], [-.4, .02, -.4], [[0, 0], [1, 0], [1, 1], [0, 1]], dark));
