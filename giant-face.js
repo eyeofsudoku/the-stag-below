@@ -49,12 +49,13 @@ void main(){
   gl_FragColor=vec4(mix(c,uFogOut,f),1.);
 }`;
 const FLAME_VS = 'uniform vec2 uS;varying vec2 v;varying float d;void main(){v=uv;vec4 c=modelMatrix*vec4(0.,0.,0.,1.);vec3 r=normalize(cross(vec3(0.,1.,0.),cameraPosition-c.xyz));vec4 w=vec4(c.xyz+r*position.x*uS.x+vec3(0.,position.y*uS.y,0.),1.);vec4 e=viewMatrix*w;d=length(e.xyz);gl_Position=projectionMatrix*e;}';
-const FLAME_FS = `varying vec2 v;varying float d;uniform float uTime,uSeed,uHaze;uniform vec2 uPix;
+const FLAME_FS = `varying vec2 v;varying float d;uniform float uTime,uSeed,uHaze,uRetro;uniform vec2 uPix;
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-void main(){vec2 u=(floor(v*uPix)+.5)/uPix;float t=uTime*1.7+uSeed*7.;float x=(u.x-.5)*2.;x+=(n(vec2(u.y*3.-t*1.3,uSeed))-.5)*.75*u.y;
+void main(){vec2 u=uRetro>.5?(floor(v*uPix)+.5)/uPix:v;float t=uTime*1.7+uSeed*7.;float x=(u.x-.5)*2.;x+=(n(vec2(u.y*3.-t*1.3,uSeed))-.5)*.75*u.y;
 float s=n(vec2(x*3.2+uSeed*9.,u.y*3.4-t*1.9))*.62+n(vec2(x*7.,u.y*7.-t*3.1))*.38;float w=mix(.86,.10,pow(u.y,.75));
 float a=(1.-abs(x)/w)*1.35+.12-u.y*.6+(s-.5)*1.7;a*=smoothstep(1.,.75,u.y)*smoothstep(1.,.62,abs(u.x-.5)*2.);if(a<.12)discard;
-vec3 c=a>.78?vec3(1.,.86,.5):a>.46?vec3(1.,.56,.15):a>.24?vec3(.86,.27,.05):vec3(.42,.08,.02);gl_FragColor=vec4(c*1.25*exp(-d*uHaze*.25),1.);}`;
+vec3 c=a>.78?vec3(1.,.86,.5):a>.46?vec3(1.,.56,.15):a>.24?vec3(.86,.27,.05):vec3(.42,.08,.02);
+if(uRetro<.5){c=mix(vec3(.10,.01,0.),vec3(.80,.22,.04),smoothstep(.10,.38,a));c=mix(c,vec3(1.,.52,.13),smoothstep(.32,.62,a));c=mix(c,vec3(1.,.86,.5),smoothstep(.62,1.05,a));}gl_FragColor=vec4(c*1.25*exp(-d*uHaze*.25),1.);}`;
 
 // Plain old stone for the face: grain, pits and fine cracks, but no moss and no big patches that would break up the carving.
 TEX.faceStone = makeTex(64, 64, (x, y) => {
@@ -76,7 +77,7 @@ async function makeGiantFace() {
   { const i3 = await createImageBitmap(new Blob([raw(INK_DATA.sheet)], { type: 'image/png' })), q = document.createElement('canvas'); q.width = i3.width; q.height = i3.height; const y = q.getContext('2d', { willReadFrequently: true }); y.drawImage(i3, 0, 0); const t3 = new THREE.DataTexture(new Uint8Array(y.getImageData(0, 0, q.width, q.height).data.buffer), q.width, q.height); t3.magFilter = t3.minFilter = THREE.LinearFilter; t3.needsUpdate = true; u.uInkT.value = t3; }
   { const i2 = await createImageBitmap(new Blob([raw(D.midSheet)], { type: 'image/webp' })), q = document.createElement('canvas'); q.width = i2.width; q.height = i2.height; const y = q.getContext('2d', { willReadFrequently: true }); y.drawImage(i2, 0, 0); const d = y.getImageData(0, 0, q.width, q.height).data, t2 = new THREE.DataTexture(new Uint8Array(d.buffer), q.width, q.height); t2.magFilter = t2.minFilter = THREE.LinearFilter; t2.needsUpdate = true; u.uLight2.value = t2; }
   const G = new THREE.Group(), me = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: FACE_VS, fragmentShader: FACE_FS, uniforms: u })); me.position.set(FACE.x, FACE.y, FACE.z); me.scale.setScalar(FACE.s); G.add(me);
-  const quad = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), flame = (q, w, h, seed, pix) => { const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ vertexShader: FLAME_VS, fragmentShader: FLAME_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uTime: U.uTime, uHaze: haze, uS: { value: new THREE.Vector2(w, h) }, uSeed: { value: seed }, uPix: { value: new THREE.Vector2(pix, pix * h / w | 0) } } })); m.position.set(...q); m.frustumCulled = false; m.renderOrder = 6; G.add(m); return m; };
+  const quad = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), flame = (q, w, h, seed, pix) => { const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ vertexShader: FLAME_VS, fragmentShader: FLAME_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uTime: U.uTime, uRetro: U.uRetro, uHaze: haze, uS: { value: new THREE.Vector2(w, h) }, uSeed: { value: seed }, uPix: { value: new THREE.Vector2(pix, pix * h / w | 0) } } })); m.position.set(...q); m.frustumCulled = false; m.renderOrder = 6; G.add(m); return m; };
   FACE.fires.forEach(([x, y, z], i) => { flame([x, y - .2, z], 6.4, 8.6, i * 3.1 + .3, 30); flame([x + (i ? -.6 : .6), y - .2, z + .8], 3.6, 4.6, i * 2.3 + 1.7, 20); });
   { const [x, y, z] = FACE.pyre; flame([x, y + .4, z], 12, 15, 5.2, 34); flame([x - 1.5, y + .3, z + .8], 6, 7, 6.9, 26); flame([x + 1.8, y + .3, z + 1.1], 5, 6, 8.3, 24); }
   // The third fire hangs over the way, in an iron basket on chains, just inside the teeth. You pass under it: your shadow lies behind you as you come,

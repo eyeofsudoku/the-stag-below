@@ -12,7 +12,7 @@ function creatureKit(kind) {
   A('tint', new Float32Array(N * 3).fill(.82), 3); A('sky', new Float32Array(N).fill(.7), 1); g.setIndex(new THREE.BufferAttribute(raw(d.i, Uint16Array), 1));
   const ix = raw(d.map, Uint8Array), pal = raw(d.pal, Uint8Array), px = new Uint8Array(ix.length * 4);
   for (let i = 0; i < ix.length; i++) { for (let c = 0; c < 3; c++) px[i * 4 + c] = pal[ix[i] * 3 + c]; px[i * 4 + 3] = 255; }
-  const tex = new THREE.DataTexture(px, d.size, d.size); tex.needsUpdate = true; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  const tex = new THREE.DataTexture(px, d.size, d.size); tex.needsUpdate = true; tex.magFilter = tex.minFilter = THREE.NearestFilter; FINE.skin(tex); tex.generateMipmaps = false;
   return CR_KIT[kind] = { g, tex, J: d.J, names: Object.keys(d.J) };
 }
 // par: which joint hangs on which. follow(o, t): moves the small joints from what the big ones do, just before drawing.

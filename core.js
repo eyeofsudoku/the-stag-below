@@ -30,7 +30,7 @@ function makeTex(w, h, fn, after) {
   const t = new THREE.CanvasTexture(c);
   t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
+  return FINE.add(t);
 }
 const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const scl = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
@@ -141,6 +141,7 @@ const TEX = {
   puff: makeTex(64, 64, (x, y) => { const d = Math.hypot(x - 32, (y - 32) * 1.5) / 32; return [255, 255, 255, 255 * smooth(1 - d) * (.45 + .55 * noise(x / 9, y / 9, 121))]; }),
   white: makeTex(4, 4, () => [255, 255, 255])
 };
+FINE.names(TEX);
 
 /* ---------- the material ---------- */
 const NL = 9;
@@ -183,7 +184,7 @@ void main(){
   gl_Position=c;
 }`;
 const FS = `
-uniform sampler2D map; uniform vec3 uFogOut,uFogIn,uGrade; uniform float uCut,uAlpha,uGlow,uAdd,uGradeK,uRaw;
+uniform sampler2D map; uniform vec3 uFogOut,uFogIn,uGrade; uniform float uCut,uAlpha,uGlow,uAdd,uGradeK,uRaw,uRetro;
 uniform sampler2D uShade; uniform mat4 uShadeM; uniform vec4 uShadeP; uniform float uShadeK;
 varying vec3 vC; varying vec2 vT; varying vec3 vW; varying float vFog; varying float vSky;
 #ifdef TRI
@@ -201,23 +202,32 @@ void main(){
   #else
     vec4 t=texture2D(map,vT);
   #endif
-  if(t.a<uCut) discard;
+  #ifdef NEEDLE // close to the eye a branch gets needles at its edges, where the picture alone has too few points
+    if(uRetro<.5){ vec2 z=vec2(textureSize(map,0)),q=vT*z,f=fwidth(q); float g=max(f.x,f.y),k=smoothstep(.5,.25,g); if(k>0.){
+      vec4 o=vec4(textureLod(map,vT,1.).rgb*.55,smoothstep(.75,.95,t.a)); float s=fract(vT.x)<.5?-1.:1.;
+      for(int i=0;i<5;i++){ // five layers of single needles; each is there as a whole if the branch is at its middle
+        float a=i==0?-.35:i==1?.95:i==2?.25:i==3?-1.:.6; vec2 d=vec2(s*sin(a+.45),-cos(a+.45)),e=vec2(-d.y,d.x); float u=dot(q,e)/1.05+float(i)*.37,n=floor(u),h=fract(sin(n*12.99+float(i)*7.7)*43758.5),v=dot(q,d)/8.+h,m=floor(v),r=fract(sin(n*3.17+m*71.3+float(i))*9137.3);
+        vec4 c=textureLod(map,(e*(n+.5-float(i)*.37)*1.05+d*(m+.5-h)*8.)/z,1.); float y=fract(v)*2.-1.,w=(1.-y*y)*.42*(.7+.5*r)-abs(fract(u)-.5+(r-.5)*.3*y),b=clamp(w*1.05/g+.5,0.,1.)*step(.42,c.a);
+        o.rgb=mix(o.rgb,c.rgb*(.7+.75*r)*(1.+w*.5),b); o.a=max(o.a,b); }
+      t=mix(t,o,k); } }
+  #endif
+  float al=1.; if(uCut>0.&&uRetro<.5){ al=clamp((t.a-uCut*.8)/max(fwidth(t.a),.0001)+.5,0.,1.); if(al<.1) discard; } else if(t.a<uCut) discard;
   t.rgb=mix(t.rgb,dot(t.rgb,vec3(.34,.42,.24))*uGrade,uGradeK*(1.-uRaw));
   vec3 c=t.rgb*vC*mix(1.75,1.,uGlow);
   if(uShadeK>.01&&uGlow<.5) c*=1.-.68*uShadeK*shade();
   if(uAdd>.5){ gl_FragColor=vec4(t.rgb*vC*(1.-vFog)*1.5,1.); return; }
-  gl_FragColor=vec4(mix(c,mix(uFogIn,uFogOut,vSky),vFog),uAlpha*mix(1.,t.a,step(uCut,.001)));
+  gl_FragColor=vec4(mix(c,mix(uFogIn,uFogOut,vSky),vFog),uAlpha*mix(1.,t.a,step(uCut,.001))*al);
 }`;
 function mat(map, o = {}) {
-  return new THREE.ShaderMaterial({
-    vertexShader: VS, fragmentShader: FS, defines: o.tri ? { TRI: 1 } : {}, side: o.double ? THREE.DoubleSide : THREE.FrontSide,
+  const m = new THREE.ShaderMaterial({
+    vertexShader: VS, fragmentShader: FS, defines: o.tri ? { TRI: 1 } : o.needles ? { NEEDLE: 1 } : {}, side: o.double ? THREE.DoubleSide : THREE.FrontSide,
     transparent: !!o.alpha, depthWrite: !o.alpha, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending,
     uniforms: { ...U, map: { value: map }, uCut: { value: o.cut || 0 }, uAlpha: { value: o.alpha || 1 }, uGlow: { value: o.glow || 0 }, uAdd: { value: o.add || 0 }, uSway: { value: o.sway || 0 }, uFlow: { value: o.flow || 0 }, uRaw: { value: o.raw || o.glow || o.add ? 1 : 0 }, uAddV: { value: o.add || o.glow || 0 } }
-  });
+  }); return o.cut ? FINE.cut(m) : m;
 }
 const MAT = {
   litter: mat(TEX.litter), path: mat(TEX.path), rock: mat(TEX.rock, { tri: 1 }), brick: mat(TEX.brick), flag: mat(TEX.flag), carved: mat(TEX.carved), bark: mat(TEX.bark),
-  pine: mat(TEX.pine, { cut: .5, double: 1, sway: .09 }), leaves: mat(TEX.leaves, { cut: .5, double: 1, sway: .12 }), fern: mat(TEX.fern, { cut: .5, double: 1, sway: .07 }),
+  pine: mat(TEX.pine, { cut: .5, double: 1, sway: .09, needles: 1 }), leaves: mat(TEX.leaves, { cut: .5, double: 1, sway: .12 }), fern: mat(TEX.fern, { cut: .5, double: 1, sway: .07 }),
   ivy: mat(TEX.ivy, { cut: .5, double: 1 }), water: mat(TEX.water, { alpha: .8, flow: .035 }), glow: mat(TEX.white, { glow: 1 }),
   brickD: mat(TEX.brick, { double: 1 }), moss: mat(TEX.moss), broad: mat(TEX.broad, { cut: .5, double: 1, sway: .06 }), cloth: mat(TEX.litter, { double: 1 }),
   fall: mat(TEX.water, { alpha: .8, double: 1, flow: .7 }), sigil: mat(TEX.sigil, { alpha: 1, add: 1, double: 1 })

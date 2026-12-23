@@ -65,7 +65,7 @@ function makeTex(w, h, fn, after) {
   const t = new THREE.CanvasTexture(c);
   t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
+  return FINE.add(t);
 }
 const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const scl = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
@@ -176,6 +176,7 @@ const TEX = {
   puff: makeTex(64, 64, (x, y) => { const d = Math.hypot(x - 32, (y - 32) * 1.5) / 32; return [255, 255, 255, 255 * smooth(1 - d) * (.45 + .55 * noise(x / 9, y / 9, 121))]; }),
   white: makeTex(4, 4, () => [255, 255, 255])
 };
+FINE.names(TEX);
 const NL = 9;
 const U = {
   uTime: { value: 0 }, uRes: { value: new THREE.Vector2(400, 260) }, uRetro: { value: 0 },
@@ -216,7 +217,7 @@ void main(){
   gl_Position=c;
 }`;
 const FS = `
-uniform sampler2D map; uniform vec3 uFogOut,uFogIn,uGrade; uniform float uCut,uAlpha,uGlow,uAdd,uGradeK,uRaw;
+uniform sampler2D map; uniform vec3 uFogOut,uFogIn,uGrade; uniform float uCut,uAlpha,uGlow,uAdd,uGradeK,uRaw,uRetro;
 uniform sampler2D uShade; uniform mat4 uShadeM; uniform vec4 uShadeP; uniform float uShadeK;
 varying vec3 vC; varying vec2 vT; varying vec3 vW; varying float vFog; varying float vSky;
 #ifdef TRI
@@ -235,19 +236,19 @@ void main(){
   #else
     vec4 t=texture2D(map,vT);
   #endif
-  if(t.a<uCut) discard;
+  float al=1.; if(uCut>0.&&uRetro<.5){ al=clamp((t.a-uCut*.8)/max(fwidth(t.a),.0001)+.5,0.,1.); if(al<.1) discard; } else if(t.a<uCut) discard;
   t.rgb=mix(t.rgb,dot(t.rgb,vec3(.34,.42,.24))*uGrade,uGradeK*(1.-uRaw));
   vec3 c=t.rgb*vC*mix(1.75,1.,uGlow);
   if(uShadeK>.01&&uGlow<.5) c*=1.-.68*uShadeK*shade();
   if(uAdd>.5){ gl_FragColor=vec4(t.rgb*vC*(1.-vFog)*1.5,1.); return; }
-  gl_FragColor=vec4(mix(c,mix(uFogIn,mist(),vSky),vFog),uAlpha*mix(1.,t.a,step(uCut,.001)));
+  gl_FragColor=vec4(mix(c,mix(uFogIn,mist(),vSky),vFog),uAlpha*mix(1.,t.a,step(uCut,.001))*al);
 }`;
 function mat(map, o = {}) {
-  return new THREE.ShaderMaterial({
+  const m = new THREE.ShaderMaterial({
     vertexShader: VS, fragmentShader: FS, defines: o.tri ? { TRI: 1 } : {}, side: o.double ? THREE.DoubleSide : THREE.FrontSide,
     transparent: !!o.alpha, depthWrite: !o.alpha, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending,
     uniforms: { ...U, map: { value: map }, uCut: { value: o.cut || 0 }, uAlpha: { value: o.alpha || 1 }, uGlow: { value: o.glow || 0 }, uAdd: { value: o.add || 0 }, uSway: { value: o.sway || 0 }, uFlow: { value: o.flow || 0 }, uRaw: { value: o.raw || o.glow || o.add ? 1 : 0 }, uAddV: { value: o.add || o.glow || 0 } }
-  });
+  }); return o.cut ? FINE.cut(m) : m;
 }
 const MAT = {
   litter: mat(TEX.litter), path: mat(TEX.path), rock: mat(TEX.rock, { tri: 1 }), brick: mat(TEX.brick), flag: mat(TEX.flag), carved: mat(TEX.carved), bark: mat(TEX.bark),
@@ -367,7 +368,7 @@ function creatureKit(kind) {
   A('tint', new Float32Array(N * 3).fill(.82), 3); A('sky', new Float32Array(N).fill(.7), 1); g.setIndex(new THREE.BufferAttribute(raw(d.i, Uint16Array), 1));
   const ix = raw(d.map, Uint8Array), pal = raw(d.pal, Uint8Array), px = new Uint8Array(ix.length * 4);
   for (let i = 0; i < ix.length; i++) { for (let c = 0; c < 3; c++) px[i * 4 + c] = pal[ix[i] * 3 + c]; px[i * 4 + 3] = 255; }
-  const tex = new THREE.DataTexture(px, d.size, d.size); tex.needsUpdate = true; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  const tex = new THREE.DataTexture(px, d.size, d.size); tex.needsUpdate = true; tex.magFilter = tex.minFilter = THREE.NearestFilter; FINE.skin(tex); tex.generateMipmaps = false;
   return CR_KIT[kind] = { g, tex, J: d.J, names: Object.keys(d.J) };
 }
 function makeCreature(kind, par, follow) {
@@ -473,7 +474,7 @@ const MOVES = (() => {
 const makeHeroOld=makeHero,HERO_TEX={},SKIN_VS=VS.replace('void main(){','attribute vec4 bi,bw;uniform mat4 uB[12];uniform vec2 uLong;\nvoid main(){').replace('vec4 p=vec4(position,1.); vec3 n=normal; vec3 t=tint;','mat4 sk=uB[int(bi.x)]*bw.x+uB[int(bi.y)]*bw.y+uB[int(bi.z)]*bw.z+uB[int(bi.w)]*bw.w;vec3 r0=position;if((bi.x==4.||bi.x==6.)&&r0.y<uLong.y)r0.y-=(uLong.y-r0.y)*uLong.x;vec4 p=sk*vec4(r0,1.);vec3 n=mat3(sk)*normal;vec3 t=tint;');
 const HERO_GEO={};function heroGeo(k){if(HERO_GEO[k])return HERO_GEO[k];const d=HERO_DATA[k],B=(s,T)=>{const a=Uint8Array.from(atob(s),c=>c.charCodeAt(0));return new T(a.buffer);},g=new THREE.BufferGeometry(),F=(a,s)=>Float32Array.from(a,v=>v*s),A=(n,a,c)=>g.setAttribute(n,new THREE.BufferAttribute(a,c)),p=F(B(d.p,Int16Array),1e-4),N=p.length/3;
  A('position',p,3);A('normal',F(B(d.n,Int8Array),1/127),3);A('uv',F(B(d.u,Uint16Array),1/65535),2);A('bi',F(B(d.b,Uint8Array),1),4);A('bw',F(B(d.w,Uint8Array),1/255),4);A('tint',new Float32Array(N*3).fill(.72),3);A('sky',new Float32Array(N).fill(.8),1);g.setIndex(new THREE.BufferAttribute(B(d.i,Uint16Array),1));
- const ix=B(d.map,Uint8Array),pal=B(d.pal,Uint8Array),px=new Uint8Array(ix.length*4);for(let i=0;i<ix.length;i++){for(let c=0;c<3;c++)px[i*4+c]=pal[ix[i]*3+c];px[i*4+3]=255;}const t=HERO_TEX[k]=new THREE.DataTexture(px,d.size,d.size);t.flipY=false;t.needsUpdate=true;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;return HERO_GEO[k]=g;}
+ const ix=B(d.map,Uint8Array),pal=B(d.pal,Uint8Array),px=new Uint8Array(ix.length*4);for(let i=0;i<ix.length;i++){for(let c=0;c<3;c++)px[i*4+c]=pal[ix[i]*3+c];px[i*4+3]=255;}const t=HERO_TEX[k]=new THREE.DataTexture(px,d.size,d.size);t.flipY=false;t.needsUpdate=true;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.magFilter=t.minFilter=THREE.NearestFilter; FINE.skin(t);t.generateMipmaps=false;return HERO_GEO[k]=g;}
 function makeHeroNew(kind){
  const id=kind?'rook':'wren',g=heroGeo(id),J=HERO_DATA[id].J;
  const m=mat(HERO_TEX[id],{raw:1});m.vertexShader=SKIN_VS;m.uniforms.uB={value:Array.from({length:12},()=>new THREE.Matrix4())};m.uniforms.uLong={value:new THREE.Vector2(0,kind?.868:.842)};
@@ -539,7 +540,7 @@ const WITCH = (() => {
     if (coats[name]) return coats[name]; const s = STYLES[name], q = data(s.id), px = new Uint8Array(q.ix.length * 4), P = [];
     for (let i = 0; i < 256; i++) { const [r, g, b] = [q.pal[i * 3], q.pal[i * 3 + 1], q.pal[i * 3 + 2]], L = r * .34 + g * .5 + b * .16, w = s.wash ? L * (1 - s.wash) + 190 * s.wash : L, c = isSkin(r, g, b) ? s.skin.map(v => v * L * 1.05) : s.cloth.map(v => v * w); P.push(c.map(v => clamp(v, 0, 255))); }
     for (let i = 0; i < q.ix.length; i++) { const c = P[q.ix[i]]; px[i * 4] = c[0]; px[i * 4 + 1] = c[1]; px[i * 4 + 2] = c[2]; px[i * 4 + 3] = 255; }
-    const t = new THREE.DataTexture(px, q.size, q.size); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
+    const t = new THREE.DataTexture(px, q.size, q.size); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = t.minFilter = THREE.NearestFilter; FINE.skin(t); t.needsUpdate = true;
     const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'bi', 'bw', 'sky']) g.setAttribute(k, q.g.attributes[k]); g.setIndex(q.g.index); const n = q.p.length / 3, tint = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const o = q.ix[Math.min(q.size - 1, q.uv[i * 2 + 1] * q.size | 0) * q.size + Math.min(q.size - 1, q.uv[i * 2] * q.size | 0)] * 3, bone = q.bi[i * 4], hair = s.id === 'wren' && (bone === 2 || bone === 11) && q.pal[o] > q.pal[o + 1] * 1.6 && !(q.p[i * 3 + 2] > .09 && q.p[i * 3 + 1] < q.J.eye[1] + .03), h = s.hair; for (let c = 0; c < 3; c++) tint[i * 3 + c] = hair ? h[c] / Math.max(.2, s.cloth[c]) * (s.wash ? .55 : 1.5) : (bone === 8 || bone === 10) && !s.wash ? 1.7 : .8; }
     g.setAttribute('tint', new THREE.BufferAttribute(tint, 3)); return coats[name] = { t, g };
@@ -556,7 +557,7 @@ const WITCH = (() => {
       if (part[k] === 3) c = [44 * L + 16, 30 * L + 12, 24 * L + 10]; else if (part[k]) { const s = clamp(L, .62, 1.1) * (.93 + h * .1) * (.93 + r * .1); c = [226 * s, 220 * s, 206 * s];
         if (part[k] === 1 && z > .0) { const ey = y - J.eye[1], ax = Math.abs(x), hi = .0225 + (r - .5) * .012, lo = -.02 - (noise(x * 160 + 9, 3, 933) > .72 ? .014 * h : 0) + (r - .5) * .008; if (ey < hi && ey > lo && z > .03 && ax < .08) c = [104 * s + 14 * r, 12, 14]; const e = Math.hypot((ax - .031) / .0155, ey / (open ? .0082 : .003)); if (z > .05) { if (open) { if (e < 1.45) c = [30, 6, 6]; if (e < 1) c = Math.hypot(ax - .031, ey) < .0042 ? [8, 4, 4] : [246, 236, 216]; } else if (e < 1 && ey < .002) c = [28, 4, 5];
           const my = y - (J.eye[1] - .068), mx = x; if (z > .08 && Math.hypot(mx / .024, my / .0085) < 1) c = [92, 34, 34]; if (z > .08 && !open && Math.hypot(mx / .0135, (my + .001) / .0125) < 1) c = [18, 4, 5]; } } }
-      px[k * 4] = clamp(c[0], 0, 255); px[k * 4 + 1] = clamp(c[1], 0, 255); px[k * 4 + 2] = clamp(c[2], 0, 255); px[k * 4 + 3] = 255; } const t = new THREE.DataTexture(px, S, S); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
+      px[k * 4] = clamp(c[0], 0, 255); px[k * 4 + 1] = clamp(c[1], 0, 255); px[k * 4 + 2] = clamp(c[2], 0, 255); px[k * 4 + 3] = 255; } const t = new THREE.DataTexture(px, S, S); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = t.minFilter = THREE.NearestFilter; FINE.skin(t); t.needsUpdate = true; return t; };
     const map = new Map(), idx = keep.map(i => { if (!map.has(i)) map.set(i, map.size); return map.get(i); }), g = new THREE.BufferGeometry(); for (const [k, w] of [['position', 3], ['normal', 3], ['uv', 2], ['bi', 4], ['bw', 4], ['sky', 1]]) { const A = q.g.attributes[k].array, B = new Float32Array(map.size * w); for (const [i, j] of map) for (let c = 0; c < w; c++) B[j * w + c] = A[i * w + c]; g.setAttribute(k, new THREE.BufferAttribute(B, w)); } g.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(map.size * 3).fill(.62), 3)); g.setIndex(idx); return mask = { g, t: [make(0), make(1)], n: idx.length / 3 };
   }
   const robes = {};
