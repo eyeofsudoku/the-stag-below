@@ -35,7 +35,7 @@ function makeSigns(C) {
     const d = clamp((C.touch() - .12) / .13), t = handGeo.attributes.tint, base = handGeo.col; for (let i = 0; i < handGeo.nail.length; i++) if (handGeo.nail[i] > 120) for (let j = 0; j < 3; j++) t.array[i * 3 + j] = base[j] * lerp(1.16, .2, d); t.needsUpdate = true; }
   const V = { v: new THREE.Vector3(), r: 0, bob: 0, sway: 0, yaw: 0 };
   function handStep(dt) {
-    hold += ((C.lamp() && !C.busy() ? 1 : 0) - hold) * (1 - Math.exp(-dt * 7)); H.visible = C.started() && hold > .02 && !C.busy(); if (!H.visible) return; stretch(Math.min(1, C.touch() * 1.25));
+    hold += ((C.lamp() && !C.busy() && !(C.stow && C.stow()) ? 1 : 0) - hold) * (1 - Math.exp(-dt * 7)); H.visible = C.started() && hold > .02 && !C.busy(); if (!H.visible) return; stretch(Math.min(1, C.touch() * 1.25));
     const v = Math.hypot(P.x - V.v.x, P.z - V.v.z) / Math.max(dt, .001); V.v.set(P.x, 0, P.z); V.r += ((v > 20 ? 0 : clamp(v / 4)) - V.r) * Math.min(1, dt * 6); V.bob += dt * (3 + V.r * 5.5); const dy = Math.atan2(Math.sin(P.yaw - V.yaw), Math.cos(P.yaw - V.yaw)); V.yaw = P.yaw; V.sway += (clamp(dy / Math.max(dt, .001) * .05, -.3, .3) - V.sway) * Math.min(1, dt * 5);
     const k = C.calm() ? 0 : 1, a = cam.aspect < 1 ? .62 : 1; H.position.copy(cam.position); H.quaternion.copy(cam.quaternion); const x = (-.36 * a) + Math.sin(V.bob * .5) * .008 * V.r * k, y = -.2 - (1 - hold) * .42 + Math.sin(V.bob) * .009 * (.25 + V.r) * k, z = -.62; H.palm.position.set(x, y, z); H.palm.scale.setScalar(.95); H.lamp.position.set(x, y, z).add(H.grip); H.lamp.rotation.set(-cam.rotation.x + Math.sin(V.bob * .5 + 1) * .06 * V.r * k, 0, -V.sway * k + Math.sin(T * 1.3) * .015); H.flame.scale.set(1, 1 + Math.sin(T * 11) * .05, 1);
   }
