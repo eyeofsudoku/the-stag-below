@@ -146,7 +146,7 @@ FINE.names(TEX);
 /* ---------- the material ---------- */
 const NL = 9;
 const U = {
-  uTime: { value: 0 }, uRes: { value: new THREE.Vector2(400, 260) }, uRetro: { value: 0 }, // uRetro: 1 for the pixel look, 0 for the normal one
+  uTime: { value: 0 }, uRes: { value: new THREE.Vector2(400, 260) }, uRetro: { value: 0 }, uShine: { value: 1 }, // uShine: relief and wet stone, 0 on slow computers; uRetro: 1 for the pixel look, 0 for the normal one
   uFogOut: { value: new THREE.Vector3() }, uFogIn: { value: new THREE.Vector3(.02, .03, .03) }, uFar: { value: 40 },
   uAmb: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(.5, .7, .4).normalize() },
   uAmbIn: { value: new THREE.Vector3(.17, .2, .19) }, uGrade: { value: new THREE.Vector3(1, 1, 1) }, uGradeK: { value: 0 }, // a level can wash all stone and earth in one colour
@@ -160,6 +160,9 @@ uniform vec3 uAmb,uSun,uDir,uAmbIn; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${
 varying vec3 vC; varying vec2 vT; varying vec3 vW; varying float vFog; varying float vSky;
 #ifdef TRI
 varying vec3 vP;
+#endif
+#ifdef RELIEF
+varying vec3 vN; varying vec4 vE; // where most of the light comes from (all but the lantern), and how much light there is
 #endif
 void main(){
   vec4 p=vec4(position,1.); vec3 n=normal; vec3 t=tint;
@@ -176,8 +179,12 @@ void main(){
   w.x+=sin(uTime*1.1+w.x*.4+w.z*.3)*uSway*uv.y;
   vW=w.xyz;
   vec3 l=mix(uAmbIn,uAmb*(.72+.28*n.y)+uSun*max(dot(n,uDir),0.),sky);
-  for(int i=0;i<${NL};i++){ vec3 d=uLP[i].xyz-w.xyz; float r=length(d); float a=max(0.,1.-r/uLP[i].w); l+=uLC[i]*a*a*(.35+.65*max(dot(n,d/max(r,.01)),0.)); }
+  vec3 e=uDir*dot(uSun,vec3(.33))*sky*step(0.,dot(n,uDir));
+  for(int i=0;i<${NL};i++){ vec3 d=uLP[i].xyz-w.xyz; float r=length(d); float a=max(0.,1.-r/uLP[i].w); l+=uLC[i]*a*a*(.35+.65*max(dot(n,d/max(r,.01)),0.)); if(i>0) e+=d/max(r,.01)*dot(uLC[i],vec3(.33))*a*a*.65*step(0.,dot(n,d)); }
   vC=uAddV>.5?tint:t*min(l,vec3(1.15)); vSky=sky;
+  #ifdef RELIEF
+    vN=n; vE=vec4(e,dot(min(l,vec3(1.15)),vec3(.33)));
+  #endif
   vec4 v=viewMatrix*w; vFog=clamp((length(v.xyz)-3.)/(uFar-3.),0.,1.); vFog=1.-pow(1.-vFog,1.7);
   vec4 c=projectionMatrix*v;
   vT=uv+vec2(0.,uTime*uFlow);
@@ -189,6 +196,24 @@ uniform sampler2D uShade; uniform mat4 uShadeM; uniform vec4 uShadeP; uniform fl
 varying vec3 vC; varying vec2 vT; varying vec3 vW; varying float vFog; varying float vSky;
 #ifdef TRI
 varying vec3 vP;
+#endif
+#ifdef RELIEF
+varying vec3 vN; varying vec4 vE; uniform float uShine; uniform vec2 uRel; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}];
+float speck(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec4 h=fract(sin(vec4(dot(i,vec2(12.7,31.1)),dot(i+vec2(1.,0.),vec2(12.7,31.1)),dot(i+vec2(0.,1.),vec2(12.7,31.1)),dot(i+1.,vec2(12.7,31.1))))*4375.85); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
+// The picture on a surface is read as its height: joints and cracks are dark, so they lie deeper. The light of the lantern and of the fires plays over it, and on wet places each of them is mirrored.
+vec3 relief(vec3 c,float h,float soft){
+  vec3 N=normalize(vN),a=dFdx(vW),b=dFdy(vW); if(!gl_FrontFacing) N=-N; float hh=soft/(soft+.2); h=mix(hh,h/(h+.2),.24)*uRel.x/(1.+30.*length(abs(a)+abs(b))); float hx=dFdx(h),hy=dFdy(h);
+  vec3 to=cameraPosition-vW; float d2=dot(to,to); if(d2>1600.||max(c.r,max(c.g,c.b))<.006) return c;
+  vec3 r1=cross(b,N),r2=cross(N,a); float d=dot(a,r1); vec3 n=abs(d)*N-sign(d)*(hx*r1+hy*r2); float q=dot(n,n); vec3 B=q>1e-24?n*inversesqrt(q):N;
+  vec3 L=uLP[0].xyz-vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*1.5-vec3(0.,.55,0.)-vW; float r=length(L),f=max(0.,1.-r/uLP[0].w); L/=max(r,.01);
+  float s=dot(vE.xyz,B-N)+dot(uLC[0],vec3(.33))*f*f*(max(dot(B,L),0.)-max(dot(N,L),0.)),near=1.-smoothstep(900.,1600.,d2); s=s*3.2/max(vE.w,.06)+(B.y-N.y)*.75; c*=mix(1.,clamp(1.+s,.3,2.1)*mix(.62,1.12,smoothstep(.15,.6,hh)),near);
+  if(N.y<.5||uRel.y<.3) return c;
+  float w=smoothstep(.34,.60,speck(vW.xz*.8))*uRel.y*near;
+  if(w>.02){ vec3 V=to*inversesqrt(d2); c*=1.-.25*w; B=normalize(mix(B,N,.65*w)); float p=mix(20.,170.,w*w),g=.06+.94*pow(1.-max(dot(B,V),0.),4.); vec3 m=mix(uFogIn,uFogOut,vSky)*g*1.6;
+    for(int i=0;i<${NL};i++){ vec3 D=uLP[i].xyz-vW; float R2=dot(D,D),W=uLP[i].w*1.15; if(R2<W*W){ float R=sqrt(R2),e=dot(B,normalize(D/max(R,.01)+V)); if(e>.8) m+=uLC[i]*(1.-R/W)*pow(e,p)*(.25+2.2*g); } }
+    c+=m*w; }
+  return c;
+}
 #endif
 float shade(){
   float d=length(vW-uShadeP.xyz),r=uShadeP.w; vec4 q=uShadeM*vec4(vW,1.); if(d>r||q.w<.05) return 0.; vec2 u=q.xy/q.w*.5+.5; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.) return 0.;
@@ -214,15 +239,27 @@ void main(){
   float al=1.; if(uCut>0.&&uRetro<.5){ al=clamp((t.a-uCut*.8)/max(fwidth(t.a),.0001)+.5,0.,1.); if(al<.1) discard; } else if(t.a<uCut) discard;
   t.rgb=mix(t.rgb,dot(t.rgb,vec3(.34,.42,.24))*uGrade,uGradeK*(1.-uRaw));
   vec3 c=t.rgb*vC*mix(1.75,1.,uGlow);
+  #ifdef RELIEF
+    if(uRetro<.5&&uShine>.5){
+      #ifdef TRI
+        vec4 o=t;
+      #else
+        vec4 o=texture2D(map,vT,1.9);
+      #endif
+      c=relief(c,dot(t.rgb,vec3(.33)),dot(o.rgb,vec3(.33))); }
+  #endif
   if(uShadeK>.01&&uGlow<.5) c*=1.-.68*uShadeK*shade();
   if(uAdd>.5){ gl_FragColor=vec4(t.rgb*vC*(1.-vFog)*1.5,1.); return; }
   gl_FragColor=vec4(mix(c,mix(uFogIn,uFogOut,vSky),vFog),uAlpha*mix(1.,t.a,step(uCut,.001))*al);
 }`;
+// How deep the relief of a surface is, in metres, and how wet it can be. Only in the normal look.
+const RELIEF = { brick: [.16, .4], flag: [.17, 1], carved: [.16, .4], rock: [.30, .5], bark: [.16, .1], litter: [.07, .2], path: [.09, .6], moss: [.04, .35], ashlar: [.09, .7], nave: [.07, 1], vault: [.05, .3], plank: [.02, .2], marb: [.012, .5], marbC: [.012, .4], flute: [.012, .4] };
 function mat(map, o = {}) {
+  const rel = !o.cut && !o.alpha && !o.glow && !o.add && !o.flow && RELIEF[Object.keys(TEX).find(k => TEX[k] === map)];
   const m = new THREE.ShaderMaterial({
-    vertexShader: VS, fragmentShader: FS, defines: o.tri ? { TRI: 1 } : o.needles ? { NEEDLE: 1 } : {}, side: o.double ? THREE.DoubleSide : THREE.FrontSide,
+    vertexShader: VS, fragmentShader: FS, defines: { ...(o.tri && { TRI: 1 }), ...(o.needles && { NEEDLE: 1 }), ...(rel && { RELIEF: 1 }) }, side: o.double ? THREE.DoubleSide : THREE.FrontSide,
     transparent: !!o.alpha, depthWrite: !o.alpha, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending,
-    uniforms: { ...U, map: { value: map }, uCut: { value: o.cut || 0 }, uAlpha: { value: o.alpha || 1 }, uGlow: { value: o.glow || 0 }, uAdd: { value: o.add || 0 }, uSway: { value: o.sway || 0 }, uFlow: { value: o.flow || 0 }, uRaw: { value: o.raw || o.glow || o.add ? 1 : 0 }, uAddV: { value: o.add || o.glow || 0 } }
+    uniforms: { ...U, map: { value: map }, uCut: { value: o.cut || 0 }, uAlpha: { value: o.alpha || 1 }, uGlow: { value: o.glow || 0 }, uAdd: { value: o.add || 0 }, uSway: { value: o.sway || 0 }, uRel: { value: new THREE.Vector2(...(rel || [0, 0])) }, uFlow: { value: o.flow || 0 }, uRaw: { value: o.raw || o.glow || o.add ? 1 : 0 }, uAddV: { value: o.add || o.glow || 0 } }
   }); return o.cut ? FINE.cut(m) : m;
 }
 const MAT = {
