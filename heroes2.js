@@ -24,7 +24,7 @@ function makeHeroNew(kind){
  // turns something held in a hand upright, whatever the arm does
  plumb(g,low=o.loR,up=o.upR){g.quaternion.copy(hip.quaternion).multiply(chest.quaternion).multiply(up.quaternion).multiply(low.quaternion).invert();},
  // Everything here is recorded movement (moves.js): standing, a walk, a jog and a sprint that run into each other with the speed, a leap and a landing. Only flying, the lantern arm and aiming are set by hand.
- pose(dt,T,{spd=0,air=false,fly=false,pitch=0,lamp=false,point=0,foot=false}){
+ pose(dt,T,{spd=0,air=false,fly=false,pitch=0,lamp=false,point=0,foot=false,side=false}){
   const e=1-Math.exp(-dt*9),t=Math.sin,run=clamp((spd-3.4)/2.2);S.k+=((fly||air?0:clamp(spd/.7))-S.k)*e;S.fly+=((fly?1:0)-S.fly)*e;S.air+=((air&&!fly?1:0)-S.air)*(1-Math.exp(-dt*13));
   if(air&&!fly)S.airT+=dt;else{if(S.airT>.3)S.land=0;S.airT=0;}S.land+=dt;
   const j=foot?clamp((spd-3.4)/.7):clamp((spd-1.4)/1.4),r=foot?clamp((spd-4.1)/1.2):clamp((spd-3.3)/2),far=foot?lerp(Math.max(1.32,Math.min(spd,3.6)*1.13),4.55,r):spd<2.8?lerp(1.32,2.23,j):lerp(2.23,4.55,r);S.walk+=spd*dt/(far*(1+clamp((spd-5.6)/5)*.45)*(J.hip[1]/.91));const w=S.walk,k=S.k,br=t(T*1.9),W=w*6.2832,m=lerp(lerp(1,1.12,j),1+clamp((spd-5.6)/5)*.15,r);
@@ -34,7 +34,7 @@ function makeHeroNew(kind){
   if(S.land<.8){const q=(1-smooth(S.land/.8))*(1-k*.6)*(1-S.fly);S.shift(MOVES.put(o,'land',.1+S.land/1.23,{loop:false,mix:q}),q);}
   if(S.fly>.002){const f=S.fly;S.bend(hip,1.05,0,0,f);S.bend(chest,.02+br*.012,0,0,f);S.bend(head,-.75,0,0,f);legs.forEach((l,i)=>{S.bend(l.up,.12+t(T*2.3+i*2)*.1,0,0,f);S.bend(l.low,.22,0,0,f);});arms.forEach((a,i)=>{S.bend(a.up,i?-2.7:-2.2,0,(i?1:-1)*(.23+br*.01),f);S.bend(a.low,-.16,0,0,f);});S.shift([0,0,0],f);}
   head.rotateX(clamp(-pitch*.7,-.6,.6)-.24*(1-k)*(1-S.air)*(1-S.fly));if(k<.1)head.rotateY(t(T*.43)*.12);
-  if(lamp){const h=1-S.fly;S.bend(o.upR,-.55+br*.02+t(W)*.05*k,0,-.06,h);S.bend(o.loR,-.85,0,0,h);}
+  if(lamp){const h=1-S.fly;S.bend(o.upR,-.55+br*.02+t(W)*.05*k,0,-.06,h);S.bend(o.loR,-.85,0,0,h);if(side){S.bend(o.upR,-.22+br*.02+t(W)*.06*k,0,-.46,h);S.bend(o.loR,-.34,0,-.62,h);}lampG.scale.setScalar(side?1.45:1);}
   if(point>0){const h=clamp(point*3);S.bend(o.upL,-1.5-pitch,0,.05,h);S.bend(o.loL,0,0,0,h);}
   if(braid){braid.rotation.x=-head.rotation.x*.8+.05+k*.18+run*k*.4-S.fly*.9+S.air*.5;braid.rotation.z=t(W)*.16*k+t(T*1.3)*.03;}if(cape)cape.rotation.x=k*.1+run*k*.34+S.air*.4+S.fly*.22+t(T*1.7)*.02+t(W*2)*.03*k;
   lampG.visible=lamp;if(lamp){S.plumb(lampG);lampG.rotateX(t(W*2)*.12*k+t(T*1.4)*.03);}S.sync();},
@@ -42,7 +42,7 @@ function makeHeroNew(kind){
  // the shape of the hands: 0 to 1
  S.long=k=>{m.uniforms.uLong.value.x=k;};
  // drawn as distance from a light at w.xyz that reaches w.w metres (signs.js)
- S.cast=w=>{const F='uniform vec4 w;varying vec3 q;void main(){float d=min(.999,length(q-w.xyz)/w.w)*255.;gl_FragColor=vec4(floor(d)/255.,fract(d),0.,1.);}',M=(vs,u)=>new THREE.ShaderMaterial({uniforms:{...u,w},side:THREE.DoubleSide,fragmentShader:F,vertexShader:vs});me.material=M('attribute vec4 bi,bw;uniform mat4 uB[12];uniform vec2 uLong;varying vec3 q;void main(){mat4 k=uB[int(bi.x)]*bw.x+uB[int(bi.y)]*bw.y+uB[int(bi.z)]*bw.z+uB[int(bi.w)]*bw.w;vec3 r0=position;if((bi.x==4.||bi.x==6.)&&r0.y<uLong.y)r0.y-=(uLong.y-r0.y)*uLong.x;vec4 a=modelMatrix*k*vec4(r0,1.);q=a.xyz;gl_Position=projectionMatrix*viewMatrix*a;}',{uB:m.uniforms.uB,uLong:m.uniforms.uLong});const L=M('varying vec3 q;void main(){vec4 a=modelMatrix*vec4(position,1.);q=a.xyz;gl_Position=projectionMatrix*viewMatrix*a;}',{});lampG.traverse(o=>{if(o.isMesh)o.material=L;});};
+ S.cast=w=>{const pull=S.pull={value:0},F='uniform vec4 w;uniform float pull;varying vec3 q;void main(){float d=clamp((length(q-w.xyz)-pull)/w.w,0.,.999)*255.;gl_FragColor=vec4(floor(d)/255.,fract(d),0.,1.);}',M=(vs,u)=>new THREE.ShaderMaterial({uniforms:{...u,w,pull},side:THREE.DoubleSide,fragmentShader:F,vertexShader:vs});me.material=M('attribute vec4 bi,bw;uniform mat4 uB[12];uniform vec2 uLong;varying vec3 q;void main(){mat4 k=uB[int(bi.x)]*bw.x+uB[int(bi.y)]*bw.y+uB[int(bi.z)]*bw.z+uB[int(bi.w)]*bw.w;vec3 r0=position;if((bi.x==4.||bi.x==6.)&&r0.y<uLong.y)r0.y-=(uLong.y-r0.y)*uLong.x;vec4 a=modelMatrix*k*vec4(r0,1.);q=a.xyz;gl_Position=projectionMatrix*viewMatrix*a;}',{uB:m.uniforms.uB,uLong:m.uniforms.uLong});const L=M('varying vec3 q;void main(){vec4 a=modelMatrix*vec4(position,1.);q=a.xyz;gl_Position=projectionMatrix*viewMatrix*a;}',{});lampG.traverse(o=>{if(o.isMesh)o.material=L;});};
  // flat black, for the shapes behind the glass
  S.shade=c=>{const k=new THREE.Color(c);me.material=new THREE.ShaderMaterial({uniforms:{uB:m.uniforms.uB,uLong:m.uniforms.uLong},vertexShader:'attribute vec4 bi,bw;uniform mat4 uB[12];uniform vec2 uLong;void main(){vec3 r0=position;if((bi.x==4.||bi.x==6.)&&r0.y<uLong.y)r0.y-=(uLong.y-r0.y)*uLong.x;mat4 k=uB[int(bi.x)]*bw.x+uB[int(bi.y)]*bw.y+uB[int(bi.z)]*bw.z+uB[int(bi.w)]*bw.w;gl_Position=projectionMatrix*modelViewMatrix*k*vec4(r0,1.);}',fragmentShader:`void main(){gl_FragColor=vec4(${k.r.toFixed(4)},${k.g.toFixed(4)},${k.b.toFixed(4)},1.);}`});lampG.traverse(o=>{if(o.isMesh)o.material=new THREE.MeshBasicMaterial({color:c});});};
  return S;}

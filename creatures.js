@@ -4,7 +4,7 @@ function makeCreatures(C) {
   // The bodies are in creatures2.js. Same joints as ever, so everything below moves them by the same names.
   const gremlin = () => { const g = makePet(); scene.add(g.G); g.G.visible = false; return g; }, goblin = () => { const g = makeGoblin(); scene.add(g.G); g.G.visible = false; return Object.assign(g, { on: false }); };
   const pet = gremlin(), pal = gremlin(), pets = { met: !LV.cry, x: LV.cry ? LV.cry[0] - 2.4 : P.x - 1, z: LV.cry ? LV.cry[1] : P.z - 1.5, y: 0, vy: 0, yaw: 1.57, hop: 0, spd: 0, look: 0, busy: 0, mood: 0, say: 3 }; pets.y = LV.cry ? floorAt(pets.x, pets.z, -5) : groundH(pets.x, pets.z); pets.home = [pets.x, pets.y, pets.z];
-  const gobs = [0, 1, 2, 3, 4].map(goblin), crumbs = []; let T = 0, cryT = 1, raidT = 45, stormT = 26, storm = 0, stormOn = 0, stage = { rain: 0, raid: 0 }, freed = false, dome = 0, meetT = 0;
+  const gobs = [0, 1, 2, 3, 4].map(goblin), crumbs = []; let T = 0, cryT = 1, raidT = LV.calm ? 1e9 : 45, stormT = LV.calm ? 1e9 : 26, storm = 0, stormOn = 0, stage = { rain: 0, raid: 0 }, freed = false, dome = 0, meetT = 0;
 
   // When two play: the other one's gremlin, and the goblins that hunt the other one. They live in the other browser, and are only shown here.
   const far = [], palAt = { x: 0, y: 0, z: 0, yaw: 0, hop: 0, on: false }, domeP = { v: 0 };
@@ -52,7 +52,7 @@ function makeCreatures(C) {
   function chase(g, q, d, dt) {
     const v = g.sp * dt, a = Math.atan2(P.x - q.x, P.z - q.z); if (g.push > 0) { g.push -= dt; const x = q.x - Math.sin(a) * dt * 5, z = q.z - Math.cos(a) * dt * 5; if (!blocked(x, z, q.y, 1) && Math.abs(floorAt(x, z, q.y) - q.y) < .5) { q.x = x; q.z = z; } return; }
     if (d < 1.25) { g.near += dt; if (g.near > .55) { g.near = -1.4; C.struck(q); } return; } let ok = false;
-    for (const o of [0, .5, -.5, 1, -1, 1.6, -1.6]) { const w = a + o * (g.side || 1), x = q.x + Math.sin(w) * .45, z = q.z + Math.cos(w) * .45; if (blocked(x, z, q.y, 1) || LV.fence && LV.fence(q.x, q.z, x, z)) continue; const f = floorAt(x, z, q.y); if (Math.abs(f - q.y) > .55 || f < -20) continue; q.x += Math.sin(w) * v; q.z += Math.cos(w) * v; q.y += (floorAt(q.x, q.z, q.y) - q.y) * Math.min(1, dt * 10); ok = true; if (o) g.side = Math.sign(o) * (g.side || 1); break; }
+    for (const o of [0, .5, -.5, 1, -1, 1.6, -1.6]) { const w = a + o * (g.side || 1), x = q.x + Math.sin(w) * .45, z = q.z + Math.cos(w) * .45; if (blocked(x, z, q.y, 1) || LV.fence && LV.fence(q.x, q.z, x, z)) continue; const f = floorAt(x, z, q.y); if (Math.abs(f - q.y) > .55 || f < -60) continue; q.x += Math.sin(w) * v; q.z += Math.cos(w) * v; q.y += (floorAt(q.x, q.z, q.y) - q.y) * Math.min(1, dt * 10); ok = true; if (o) g.side = Math.sign(o) * (g.side || 1); break; }
     g.lost = ok && d < 24 ? 0 : g.lost + dt; if (g.lost > 5) { g.on = false; g.G.visible = false; burst(q.x, q.y + .5, q.z, 6, 1.4, true, .6); } // lost you: gone in a puff
   }
   function globStep(dt) {
@@ -64,7 +64,7 @@ function makeCreatures(C) {
   /* ---------- goblins ---------- */
   // Looks for a clear straight run towards you, so they never walk through a wall.
   function runway(min, max) {
-    for (let t = 0; t < 26; t++) { const a = t < 14 ? Math.atan2(-Math.sin(P.yaw), -Math.cos(P.yaw)) + (Math.random() - .5) * 1.8 : Math.random() * 6.28, L = []; let x = P.x, z = P.z, y = floorAt(x, z, P.y); for (let d = .5; d <= max; d += .5) { const a1 = P.x + Math.sin(a) * d, b1 = P.z + Math.cos(a) * d; if (blocked(a1, b1, y, 1) || LV.fence && LV.fence(x, z, a1, b1)) break; const f = floorAt(a1, b1, y); if (Math.abs(f - y) > .55 || f < -20) break; x = a1; z = b1; y = f; L.push([x, y, z]); } if (L.length * .5 >= min) return L; } return null;
+    for (let t = 0; t < 26; t++) { const a = t < 14 ? Math.atan2(-Math.sin(P.yaw), -Math.cos(P.yaw)) + (Math.random() - .5) * 1.8 : Math.random() * 6.28, L = []; let x = P.x, z = P.z, y = floorAt(x, z, P.y); for (let d = .5; d <= max; d += .5) { const a1 = P.x + Math.sin(a) * d, b1 = P.z + Math.cos(a) * d; if (blocked(a1, b1, y, 1) || LV.fence && LV.fence(x, z, a1, b1)) break; const f = floorAt(a1, b1, y); if (Math.abs(f - y) > .55 || f < -60) break; x = a1; z = b1; y = f; L.push([x, y, z]); } if (L.length * .5 >= min) return L; } return null;
   }
   function raid(n) {
     let c = 0; for (const g of gobs) { if (c >= n || g.on || g.dying > 0) continue; const L = runway(8, 15); if (!L) continue; const big = FIGHT && stage.raid > 3 && c === 0; g.on = true; g.marked = false; g.big = big ? 1.35 : FIGHT ? .92 : 1; g.hp = big ? 3 : FIGHT && stage.raid > 1 && c % 2 ? 2 : 1; g.flash = 0; g.aimed = 0; g.push = 0; g.near = 0; g.lost = 0; g.L = L; g.i = L.length - 1; g.wait = c * .7 + Math.random() * .4; g.G.position.set(...L[g.i]); g.G.scale.setScalar(.01); g.G.visible = true; g.sp = big ? 1.5 : FIGHT ? 1.7 + Math.min(.7, stage.raid * .12) + Math.random() * .4 : 1.9 + Math.random() * .7; c++; burst(L[g.i][0], L[g.i][1] + .4, L[g.i][2], 6, 1.4, true, .7); }
@@ -113,7 +113,7 @@ function makeCreatures(C) {
   function meet() { pets.met = true; meetT = 1; snd.befriend(); snd.chirp(2); C.say('The gremlin follows you'); C.toast('It has stopped crying. It will not leave your side.'); burst(pets.x, pets.y + .6, pets.z, 12, 1.6, false, .3); raidT = 28; stormT = 34; C.save(); }
 
   return {
-    storm: () => storm, odd(s, up) { pets.odd = s; pets.up = up; pets.say = s + 12; }, pets, gobs, far, mate: mateStep, targets: () => far.length ? gobs.concat(far) : gobs, share: () => ({ pet: [pets.x, pet.G.position.y, pets.z, pets.yaw, pets.met ? 1 : 0], dome, gobs: gobs.map((g, i) => [i, g.G.position.x, g.G.position.y, g.G.position.z, g.G.rotation.y, g.hp, g.big]).filter((q, i) => gobs[i].on) }), raid, burst, kill, soon(t) { raidT = Math.min(raidT, t); },
+    storm: () => storm, odd(s, up) { pets.odd = s; pets.up = up; pets.say = s + 12; }, pets, gobs, far, mate: mateStep, targets: () => far.length ? gobs.concat(far) : gobs, share: () => ({ pet: [pets.x, pet.G.position.y, pets.z, pets.yaw, pets.met ? 1 : 0], dome, gobs: gobs.map((g, i) => [i, g.G.position.x, g.G.position.y, g.G.position.z, g.G.rotation.y, g.hp, g.big]).filter((q, i) => gobs[i].on) }), raid, burst, kill, soon(t) { if (!LV.calm) raidT = Math.min(raidT, t); },
     hurt(g) { if (!g.on) return; if (g.far) { g.flash = .3; snd.sizzle(); C.hitFar(g.id); return; } if (--g.hp <= 0) kill(g); else { g.flash = .3; g.push = .22; snd.sizzle(); } }, dome: () => dome, shown(v) { const was = pet.G.visible; pet.G.visible = v; return was; }, calm: () => pets.met && storm < .2 && !gobs.some(g => g.on), startStorm: () => { if (!pets.met || stormOn > 0) return; stormOn = 24; snd.chirp(1); snd.dome(); },
     opened(id) { if (id === 10) { freed = true; snd.chirp(0); C.tip('cell', 'Two eyes look up at you.', 0); } },
     found(n) { if (n === 'The goblin fires' && pets.met) raidT = Math.min(raidT, 2.5); else if (n === 'The goblin fires') C.toast('The fire is warm. Nobody is home.'); },
