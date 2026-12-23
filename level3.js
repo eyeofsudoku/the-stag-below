@@ -10,13 +10,14 @@ CAVES = [
   [14, 5, 14, -8, 3, 0, -3, 5.6], [14, -18, 14, -18, 11.5, -3, -3, 10], [24, -20, 39, -20, 3, -3, -4, 5.4], [48, -20, 48, -20, 10.5, -4, -4, 9.5], [48, 19, 50, -11, 3, 2, -4, 5.6],
   [6, -26, -5, -42, 3, -3, -6, 5.4], [-10, -50, -10, -50, 9.5, -6, -6, 8], [14, -28, 14, -44, 3, -3, -7, 5.4], [14, -51, 14, -51, 7, -7, -7, 7], [-2, -51, 8, -51, 3, -6, -7, 5.4],
   [16, -51, 26, -51, 4.6, -7, -7.9, 6.4], [31.5, -51, 31.5, -51, 12, -8.2, -8.2, 10.5],
-  [31.5, -60, 32, -70, 3.2, -8.2, -9, 6.6], [32, -83, 32, -83, 17, -9, -9, 46],
+  [31.5, -60, 32, -70, 3.2, -8.2, -9, 6.6], [32, -100, 32, -100, 32, -9, -9, 46],
   [-26, 3, -29, -10, 3, 1, -4, 5.6], [-34, -22, -34, -22, 12.5, -4, -4, 10], [-25, -30, -15, -43, 3, -4, -6, 5.4], [-45, -28, -56, -36, 3, -4, -5, 5.2], [-60, -42, -60, -42, 7.5, -5, -5, 7.5]
 ];
 MOUTHS = [[14, 6, 0], [-26, 4, 1], [48, 20, 2]];
 WAYS = [[-50, 66, -34, 47], [-34, 47, -16, 41], [-16, 41, 4, 50], [4, 50, 14, 44], [14, 44, 14, 24], [18, 14, 14, 8], [6, 17, -14, 15], [-14, 15, -26, 6], [22, 20, 40, 28], [40, 28, 48, 22]];
-const BLACK = [-34, -22], PIT = { x: 32, z: -83, r: 17, y: -9 }; pit = (x, z) => Math.hypot(x - PIT.x, z - PIT.z) < PIT.r + .8 && z < -66; PITS = true;
-dig = (x, z, f) => { const r = Math.hypot(x - BLACK[0], z - BLACK[1]); if (r < 11) f -= 1.2 * smooth((8.8 - r) / 2) * smooth((r - 2.6) / 1.4); return f; };
+const BLACK = [-34, -22], PIT = { x: 32, z: -100, r: 32, y: -9 }; pit = (x, z) => Math.hypot(x - PIT.x, z - PIT.z) < PIT.r + .8 && z < -66; PITS = true; rim = (x, z) => pit(x, z) && !(z > -76 && Math.abs(x - PIT.x) < 7);
+dig = (x, z, f) => { if (z < -72 && Math.hypot(x - PIT.x, z - PIT.z) < PIT.r + 3) return f - 11 * Math.min(clamp((-72 - z) / 25), 1 - .04 * smooth((z + 101) / 8)); // the floor sinks towards the statue
+  const r = Math.hypot(x - BLACK[0], z - BLACK[1]); if (r < 11) f -= 1.2 * smooth((8.8 - r) / 2) * smooth((r - 2.6) / 1.4); return f; };
 layGround(); MAT.white = mat(TEX.white);
 buildGround(); gates(['sigilG', 'sigilG', 'sigilG'], [GREEN, DEEP, MOSS]);
 const FOUNT = [[14, 19], [48, -20], [-60, -43]].map(([x, z]) => [x, (cave(x, z)[0] < 0 ? cave(x, z)[1] : groundH(x, z)) + .02, z]); for (const [x, y, z] of FOUNT) fountain(x, y, z);
@@ -120,8 +121,8 @@ const LV = {
   start: [-50, 64.5, -.75], cam: [11.6, 2.1, 25.6, .06, -.12], mood: 0, lamp: true, lampC: [.55, .95, .5], flame: 0x7dff8a, creatures: true, fight: true, ambIn: [.045, .12, .068], fountains: FOUNT,
   vigil: { table: VT, turn: Math.PI / 2, crowd: CROWD3, bars: [BARX, -51, -7.4], near: 8, far: 17, lights: VLIGHTS, gate: GATE }, still: p => p.y < -3 && p.x > 5 && p.z < -36,
   signs: [[14, 62.6, 'A veil of light. You can walk through it.'], [-28, 49, 'A veil of light. You can walk through it.']],
-  cap: 14, top: 14.5, out: (x, z) => Math.abs(x) > 73 || z > 80 || z < (Math.hypot(x - PIT.x, z - PIT.z) < PIT.r ? -99.5 : -70),
-  solid(x, z, y) { if (y > 13.5) return false; const c = cave(x, z); return c[0] < 0 && (c[2] - y < 2.3 || (c[0] > -.8 && x > BARX && x < 50 && z < -38)); },
+  cap: 14, top: 14.5, out: (x, z) => Math.abs(x) > 73 || z > 80 || z < (Math.hypot(x - PIT.x, z - PIT.z) < PIT.r ? PIT.z - PIT.r + .5 : -70),
+  solid(x, z, y) { if (y > 13.5) return false; const c = cave(x, z); return c[0] < 0 && (c[2] - y < 2.3 || (c[0] > -.8 && (x > BARX && x < 50 && z < -38 || pit(x, z)))); },
   roof: (x, z) => { const c = cave(x, z); return c[0] < 0 ? pit(x, z) ? Math.min(c[2], 15.4) : c[2] : 99; }, floor: (x, z) => cave(x, z)[1],
   inside: p => underTemple(p.x, p.z, p.y) ? 1 : 0, surf: p => underTemple(p.x, p.z, p.y) || Math.abs(p.y - groundH(p.x, p.z)) > .05 ? 'stone' : surfaceAt(p.x, p.z),
   brook: p => Math.max(0, ...FOUNT.map(q => clamp(1 - Math.hypot(p.x - q[0], p.z - q[2]) / 16))) * .6,
@@ -130,7 +131,7 @@ const LV = {
   path: () => { const L = []; for (const [a, b, c, d] of WAYS) for (let t = 0; t <= 1; t += .1) L.push([lerp(a, c, t), lerp(b, d, t)]); return L; },
   mapColor(x, z, h, T) {
     for (const q of FOUNT) { const d = Math.hypot(x - q[0], z - q[2]); if (d < 1.8) return [210, 240, 255]; if (d < 5.6) return [36, 120, 230]; }
-    const c = cave(x, z); if (c[0] < 0) { if (x > BARX && x < 45 && z < -38) return [120, 44, 22]; if (T.waterY(x, z) > c[1]) return [20, 60, 52]; let k = c[2] - c[1] < 2.3 ? [18, 40, 30] : [78, 118, 92]; for (const b of boxes) if (!b.hid && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3 && b.y1 > c[1] + .3 && b.y0 < c[1] + 2) k = [190, 202, 176]; return k; }
+    const c = cave(x, z); if (c[0] < 0) { if (x > BARX && x < 45 && z < -38 || pit(x, z)) return [120, 44, 22]; if (T.waterY(x, z) > c[1]) return [20, 60, 52]; let k = c[2] - c[1] < 2.3 ? [18, 40, 30] : [78, 118, 92]; for (const b of boxes) if (!b.hid && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3 && b.y1 > c[1] + .3 && b.y0 < c[1] + 2) k = [190, 202, 176]; return k; }
     if (h > 9.5) return [10, 24, 18]; if (T.waterY(x, z) > h) return [24, 84, 70]; return T.ruins(x, z, h, trailD(x, z) < 1.7 ? [116, 124, 92] : [40, 78, 50], [22, 46, 30]);
   }
 };

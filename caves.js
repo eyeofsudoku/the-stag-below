@@ -1,7 +1,7 @@
 // caves.js: land made of cliffs and caves, shared by level 2 and later. A level fills in OPEN, CAVES, MOUTHS and WAYS, then calls layGround() and buildGround().
 // OPEN and CAVES are capsules from (ax, az) to (bx, bz) with a radius and a floor height at each end; caves add a ceiling height. MOUTHS join the two: a gate facing south at x, z.
 let OPEN = [], CAVES = [], MOUTHS = [], WAYS = [], CAVE_Z = 13.5, WALL = 23; // no cave reaches further south than CAVE_Z
-let pit = () => false, LID = null, SHAFT = null, PITS = false;                                         // where a cave is open to the sky
+let pit = () => false, LID = null, SHAFT = null, PITS = false, rim = () => false; // rim: where a level builds the wall of its pit itself. pit: where a cave is open to the sky
 let UNDER = null;                                               // a level with floors above each other says itself what is underground: (x, z, y)
 let keepRoof = false, dig = (x, z, f) => f, hot = () => false;                    // a level can carve its cave floors, and say where lava runs
 const VIOLET = [.95, .3, 1.35], EMBER = [1.5, .47, .13], RED = [1.4, .22, .12], TEAL = [.2, .95, 1], MOONBLUE = [.3, .55, 1.35];
@@ -78,7 +78,7 @@ function buildGround(land = true) { // land: false leaves the open ground to the
     const near = MOUTHS.some(m => Math.abs(x + .5 - m[0]) < 7 && z + .5 > m[1] - 1); if (near || z > CAVE_Z - 1.5) continue; const c = [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]].map(([a, b]) => [a, b, ...cgrid(a / CSTEP, b / CSTEP)]); if (Math.min(...c.map(q => q[2])) > .3) continue;
     const F = c.map(q => [q[0], q[3], q[1]]), R = c.map(q => [q[0], Math.max(q[4], q[3] - .4), q[1]]), lava = hot(x + .5, z + .5, 2.4), o = { sky: 0, k: lava ? .8 : 1.1 }, uv = p => [p[0] / 2, p[2] / 2], gx = R[1][1] + R[3][1] - R[0][1] - R[2][1], gz = R[2][1] + R[3][1] - R[0][1] - R[1][1], side = gx * gz > 0 ? -1 : 1, wv = p => [(p[0] + side * p[2]) / 2.4, p[1] / 2.4];
     if (!keepRoof || Math.max(...F.map(p => p[1])) - Math.min(...F.map(p => p[1])) < 4) tri(B(lava ? 'rock' : 'path'), [F[0], F[2], F[1]], [uv(F[0]), uv(F[2]), uv(F[1])], o), tri(B(lava ? 'rock' : 'path'), [F[1], F[2], F[3]], [uv(F[1]), uv(F[2]), uv(F[3])], o);
-    if (Math.min(...R.map(p => p[1])) > 15 && pit(x + .5, z + .5)) continue; const st = Math.max(...R.map(p => p[1])) - Math.min(...R.map(p => p[1])) > 1.2 ? wv : uv, rb = pit(x + .5, z + .5) ? SHAFT || (SHAFT = new Batch()) : B('rock'); tri(rb, [R[0], R[1], R[2]], [st(R[0]), st(R[1]), st(R[2])], { sky: 0, k: 1.2 }); tri(rb, [R[1], R[3], R[2]], [st(R[1]), st(R[3]), st(R[2])], { sky: 0, k: 1.2 });
+    if (rim(x + .5, z + .5)) continue; if (Math.min(...R.map(p => p[1])) > 15 && pit(x + .5, z + .5)) continue; const st = Math.max(...R.map(p => p[1])) - Math.min(...R.map(p => p[1])) > 1.2 ? wv : uv, rb = pit(x + .5, z + .5) ? SHAFT || (SHAFT = new Batch()) : B('rock'); tri(rb, [R[0], R[1], R[2]], [st(R[0]), st(R[1]), st(R[2])], { sky: 0, k: 1.2 }); tri(rb, [R[1], R[3], R[2]], [st(R[1]), st(R[3]), st(R[2])], { sky: 0, k: 1.2 });
   }
   // teeth of stone, hanging and standing
   for (let n = 0, t = 0; n < 90 && t < 4000; t++) { const x = range(-62, 64), z = range(-58, CAVE_Z - 5.5), [d, f, r] = cave(x, z); if (d > -1.2 || r - f < 4.5 || CAVES.some(s => s[4] < 4 && seg2(s, x, z)[0] < .3)) continue; n++;
