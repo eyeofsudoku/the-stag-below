@@ -1,0 +1,391 @@
+{
+ "seconds": 181.65,
+ "ride_ends": 150.0,
+ "music_box_starts": 153.2,
+ "note": "All times in seconds from the start of ride.mp3. Beats give the gallop: three hoof beats per beat, at 0, 1/2 and 3/4.",
+ "parts": [
+  {
+   "start": 0.0,
+   "end": 9.43,
+   "what": "hush",
+   "beat": 0.5891,
+   "force": 0.0,
+   "screams": 0
+  },
+  {
+   "start": 9.43,
+   "end": 18.7,
+   "what": "hum",
+   "beat": 0.5797,
+   "force": 0.15,
+   "screams": 0
+  },
+  {
+   "start": 18.7,
+   "end": 27.83,
+   "what": "monks",
+   "beat": 0.5707,
+   "force": 0.26,
+   "screams": 0
+  },
+  {
+   "start": 27.83,
+   "end": 36.82,
+   "what": "monks",
+   "beat": 0.5619,
+   "force": 0.36,
+   "screams": 0
+  },
+  {
+   "start": 36.82,
+   "end": 45.68,
+   "what": "choir",
+   "beat": 0.5534,
+   "force": 0.46,
+   "screams": 0
+  },
+  {
+   "start": 45.68,
+   "end": 54.4,
+   "what": "choir",
+   "beat": 0.5451,
+   "force": 0.56,
+   "screams": 0
+  },
+  {
+   "start": 54.4,
+   "end": 62.99,
+   "what": "brass",
+   "beat": 0.5371,
+   "force": 0.44,
+   "screams": 0
+  },
+  {
+   "start": 62.99,
+   "end": 71.46,
+   "what": "brass",
+   "beat": 0.5293,
+   "force": 0.54,
+   "screams": 0
+  },
+  {
+   "start": 71.46,
+   "end": 79.81,
+   "what": "brass",
+   "beat": 0.5217,
+   "force": 0.64,
+   "screams": 0
+  },
+  {
+   "start": 79.81,
+   "end": 88.03,
+   "what": "brass",
+   "beat": 0.5143,
+   "force": 0.74,
+   "screams": 0
+  },
+  {
+   "start": 88.03,
+   "end": 96.15,
+   "what": "brass",
+   "beat": 0.5072,
+   "force": 0.82,
+   "screams": 0
+  },
+  {
+   "start": 96.15,
+   "end": 104.15,
+   "what": "bridge: the answer",
+   "beat": 0.5002,
+   "force": 0.55,
+   "screams": 0
+  },
+  {
+   "start": 104.15,
+   "end": 112.05,
+   "what": "bridge: the answer",
+   "beat": 0.4935,
+   "force": 0.8,
+   "screams": 0
+  },
+  {
+   "start": 112.05,
+   "end": 119.84,
+   "what": "all",
+   "beat": 0.4869,
+   "force": 0.79,
+   "screams": 1
+  },
+  {
+   "start": 119.84,
+   "end": 127.53,
+   "what": "wilder",
+   "beat": 0.4805,
+   "force": 0.86,
+   "screams": 1
+  },
+  {
+   "start": 127.53,
+   "end": 135.11,
+   "what": "wilder",
+   "beat": 0.4742,
+   "force": 0.91,
+   "screams": 2
+  },
+  {
+   "start": 135.11,
+   "end": 142.6,
+   "what": "climax",
+   "beat": 0.4681,
+   "force": 0.96,
+   "screams": 2
+  },
+  {
+   "start": 142.6,
+   "end": 150.0,
+   "what": "climax",
+   "beat": 0.4622,
+   "force": 1.0,
+   "screams": 2
+  },
+  {
+   "start": 150.0,
+   "end": 153.2,
+   "what": "last blow, fading",
+   "beat": 0,
+   "force": 1,
+   "screams": 0
+  },
+  {
+   "start": 153.2,
+   "end": 181.92,
+   "what": "music box",
+   "beat": 0.7143,
+   "force": 0,
+   "screams": 0
+  }
+ ],
+ "subtitles": [
+  {
+   "start": 18.7,
+   "end": 20.93,
+   "latin": "Voca me",
+   "english": "call me"
+  },
+  {
+   "start": 20.98,
+   "end": 23.21,
+   "latin": "sub silvam",
+   "english": "beneath the forest"
+  },
+  {
+   "start": 23.27,
+   "end": 25.49,
+   "latin": "in noctem",
+   "english": "into the night"
+  },
+  {
+   "start": 25.55,
+   "end": 27.77,
+   "latin": "Amen",
+   "english": ""
+  },
+  {
+   "start": 27.83,
+   "end": 30.02,
+   "latin": "Voca me",
+   "english": "call me"
+  },
+  {
+   "start": 30.08,
+   "end": 32.27,
+   "latin": "sub silvam",
+   "english": "beneath the forest"
+  },
+  {
+   "start": 32.33,
+   "end": 34.52,
+   "latin": "in noctem",
+   "english": "into the night"
+  },
+  {
+   "start": 34.57,
+   "end": 36.77,
+   "latin": "Amen",
+   "english": ""
+  },
+  {
+   "start": 36.82,
+   "end": 38.98,
+   "latin": "No, no, no",
+   "english": ""
+  },
+  {
+   "start": 39.04,
+   "end": 41.19,
+   "latin": "No, no, no",
+   "english": ""
+  },
+  {
+   "start": 41.25,
+   "end": 43.41,
+   "latin": "No, no, no",
+   "english": ""
+  },
+  {
+   "start": 43.46,
+   "end": 45.62,
+   "latin": "Amen",
+   "english": ""
+  },
+  {
+   "start": 45.68,
+   "end": 47.8,
+   "latin": "Voca me",
+   "english": "call me"
+  },
+  {
+   "start": 47.86,
+   "end": 49.98,
+   "latin": "sub silvam",
+   "english": "beneath the forest"
+  },
+  {
+   "start": 50.04,
+   "end": 52.16,
+   "latin": "in noctem",
+   "english": "into the night"
+  },
+  {
+   "start": 52.22,
+   "end": 54.34,
+   "latin": "Amen",
+   "english": ""
+  },
+  {
+   "start": 112.05,
+   "end": 113.95,
+   "latin": "No, no, no!",
+   "english": ""
+  },
+  {
+   "start": 114.0,
+   "end": 115.9,
+   "latin": "No, no, no!",
+   "english": ""
+  },
+  {
+   "start": 115.94,
+   "end": 117.84,
+   "latin": "No, no, no!",
+   "english": ""
+  },
+  {
+   "start": 117.89,
+   "end": 119.79,
+   "latin": "Amen!",
+   "english": ""
+  },
+  {
+   "start": 119.84,
+   "end": 121.71,
+   "latin": "Voca me!",
+   "english": "call me"
+  },
+  {
+   "start": 121.76,
+   "end": 123.63,
+   "latin": "sub silvam!",
+   "english": "beneath the forest"
+  },
+  {
+   "start": 123.68,
+   "end": 125.56,
+   "latin": "in noctem!",
+   "english": "into the night"
+  },
+  {
+   "start": 125.6,
+   "end": 127.48,
+   "latin": "Amen!",
+   "english": ""
+  },
+  {
+   "start": 127.53,
+   "end": 129.38,
+   "latin": "No, no, no!",
+   "english": ""
+  },
+  {
+   "start": 129.42,
+   "end": 131.27,
+   "latin": "No, no, no!",
+   "english": ""
+  },
+  {
+   "start": 131.32,
+   "end": 133.17,
+   "latin": "No, no, no!",
+   "english": ""
+  },
+  {
+   "start": 133.22,
+   "end": 135.07,
+   "latin": "Amen!",
+   "english": ""
+  },
+  {
+   "start": 135.11,
+   "end": 136.94,
+   "latin": "Voca me!",
+   "english": "call me"
+  },
+  {
+   "start": 136.99,
+   "end": 138.81,
+   "latin": "sub silvam!",
+   "english": "beneath the forest"
+  },
+  {
+   "start": 138.86,
+   "end": 140.69,
+   "latin": "in noctem!",
+   "english": "into the night"
+  },
+  {
+   "start": 140.73,
+   "end": 142.56,
+   "latin": "Amen!",
+   "english": ""
+  },
+  {
+   "start": 142.6,
+   "end": 144.41,
+   "latin": "No, no, no!",
+   "english": ""
+  },
+  {
+   "start": 144.45,
+   "end": 146.26,
+   "latin": "No, no, no!",
+   "english": ""
+  },
+  {
+   "start": 146.3,
+   "end": 148.1,
+   "latin": "No, no, no!",
+   "english": ""
+  },
+  {
+   "start": 148.15,
+   "end": 149.95,
+   "latin": "Amen!",
+   "english": ""
+  }
+ ],
+ "bridge": {
+  "name": "the-answer",
+  "start": 96.15,
+  "melody_returns": 112.05
+ }
+}

@@ -1,6 +1,6 @@
 // tale.js: one thing to keep in every level, the pages of the journal, and the knocking. The words themselves are in tale-text.js.
 // Where each one lies: x, z, and a height just above the floor there (or the exact height of the thing itself).
-const KEEP_AT = { 1: { mark: 1 }, 2: { x: -49, z: -3.4, near: -2, stand: 1 }, 3: { x: 47.4, z: 31.4, near: 3, stand: 1 }, 4: { x: -26, z: -58.15, top: 1.2 }, 5: { x: 0, z: -88.6, near: -10.2, stand: 1 } }[LV.n];
+const KEEP_AT = { 1: { mark: 1 }, 2: { x: -49, z: -3.4, near: -2, stand: 1 }, 3: { x: 47.4, z: 31.4, near: 3, stand: 1 }, 4: { x: -26, z: -58.15, top: 1.2 }, 5: { x: 0, z: -88.6, near: -10.2, stand: 1 }, 7: { x: 15.3, z: 6.7, f: .42 } }[LV.n];
 if (LV.n === 1) { // on the outside of the hollow oak: five old cuts and a nail
   const a = 8 / 10 * 6.283 + .31, c = Math.cos(a), s = Math.sin(a), X = SPOTS.oak[0], Z = SPOTS.oak[1], y = groundH(X + c * 3.4, Z + s * 3.4) + 1.5, at = (r, side, up) => [X + c * r - s * side, y + up, Z + s * r + c * side], lean = .136; Object.assign(KEEP_AT, { c, s, y, at });
   for (const [k, o] of [.32, .2, .08, -.16, -.28].entries()) beam(B('skin'), at(2.80 - Math.abs(o) * .16 - .15 * lean, o, .17 + (k % 2) * .02), at(2.80 - Math.abs(o) * .16 + .15 * lean, o + .02, -.15), .012, .026, 4, { sky: 1, tint: [.74, .58, .36] });
@@ -9,10 +9,10 @@ if (LV.n === 1) { // on the outside of the hollow oak: five old cuts and a nail
   const k = KEEP_AT, f = underTemple(k.x, k.z, k.near) ? LV.floor(k.x, k.z, k.near) : groundH(k.x, k.z); k.f = f; beam(B('carved'), [k.x, f - .4, k.z], [k.x, f + .5, k.z], .42, .34, 6, { sky: f < groundH(k.x, k.z) - 2 ? 0 : 1, k: 1.3 }); posts.push({ x: k.x, z: k.z, r: .36, y0: f - .5, y1: f + .5, hid: 1 });
 }
 function makeTale(C) {
-  const { P, scene, snd } = C, L = LV.n, $ = id => document.getElementById(id), kept = new Set(), pages = new Set(), seen = new Set(), NAMES = { 1: 'The Stag Below', 2: 'The Blue Hollow', 3: 'The Green Below', 4: 'The Ashen Star', 5: 'The Drowned Cathedral', 6: 'The House of Memories' }; let max = L;
+  const { P, scene, snd } = C, L = LV.n, $ = id => document.getElementById(id), kept = new Set(), pages = new Set(), seen = new Set(), NAMES = { 1: 'The Stag Below', 2: 'The Blue Hollow', 3: 'The Green Below', 4: 'The Ashen Star', 5: 'The Drowned Cathedral', 6: 'The House of Memories', 7: 'The Black Mass' }; let max = L;
   const words = (t, n) => t.replaceAll('{her}', TALE.her).replace(/\{k\|([^|}]*)\|([^}]*)\}/g, (_, a, b) => kept.has(n) ? a : b), page = n => words(TALE.pages[n], n);
   const save = () => { try { localStorage.setItem(C.key + 'tale', JSON.stringify(state())); } catch (e) {} }, state = () => ({ kept: [...kept], pages: [...pages], seen: [...seen], max });
-  const load = d => { if (!d || typeof d !== 'object') return; for (const [k, s] of [['kept', kept], ['pages', pages]]) if (Array.isArray(d[k])) d[k].forEach(n => TALE.keep[n] && s.add(+n)); if (Array.isArray(d.seen)) d.seen.forEach(n => seen.add(String(n))); max = Math.min(6, Math.max(max, +d.max || 1)); };
+  const load = d => { if (!d || typeof d !== 'object') return; for (const [k, s] of [['kept', kept], ['pages', pages]]) if (Array.isArray(d[k])) d[k].forEach(n => TALE.keep[n] && s.add(+n)); if (Array.isArray(d.seen)) d.seen.forEach(n => seen.add(String(n))); max = Math.min(7, Math.max(max, +d.max || 1)); };
   { let own = null; try { own = JSON.parse(localStorage.getItem(C.key + 'tale')); } catch (e) {} load(own); load(C.bag); // levels that were finished before there was a journal
     for (const n in TALE.pages) try { const s = JSON.parse(localStorage.getItem(C.key + n)); if (s) max = Math.max(max, +n); if (s && s.done || C.gifts[n]) pages.add(+n); } catch (e) {} save(); }
 
@@ -52,7 +52,7 @@ function makeTale(C) {
       if (on && K.mark && (knockT -= dt) < 0 && d < 34) { knockT = 13; snd.knock(3, 'wood', .5 * clamp(1.2 - d / 34)); setTimeout(() => snd.knock(2, 'under', clamp(1.3 - d / 34)), 2700); }
       if (K && K.mark && d < 3.2) C.tip('mark', TALE.ui.mark, 0);
       calling(dt); const pet = C.pet(); if (pet && (humT -= dt) < 0) { humT = 55 + Math.random() * 50; if (hums++ % 3 === 1) { const t = snd.hum(.9, 4 + Math.random() * 3 | 0); C.odd(t); humT += 30; } else snd.hum(.9); } // sometimes it breaks off
-      const g = C.portal(); if (g && !told && Math.hypot(P.x - g.x, P.z - g.z) < 9 && Math.abs(P.y - g.y) < 5) { told = true; whisper(); }
+      const g = C.portal(); if (g && !told && L !== 7 && Math.hypot(P.x - g.x, P.z - g.z) < 9 && Math.abs(P.y - g.y) < 5) { told = true; whisper(); }
     },
     bar(el, pic) { const out = []; for (let n = 1; n <= max; n++) { if (kept.has(n)) { const i = pic(TALE.keep[n][1], 'x'); i.title = TALE.keep[n][0]; out.push(i); } else out.push(el('i')); } return out; },
     journal(b, el, pic, travel) {
