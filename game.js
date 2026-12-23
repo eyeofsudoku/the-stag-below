@@ -387,11 +387,11 @@ const floorNear = (x, z, y) => floorAt(x, z, y - STEP);
     if (h.secret) { const s = put(iconM[SEC[what][2]], a, b, c); s.scale.set(.44, .44, 1); h.item = { kind: 'secret', i: what, hide: h, x: a, y: b, z: c, s, wait: 0, h: put(sightM, a, b, c, 9) }; picks.push(h.item); }
   });
 }
-let TA = null; // tale.js
+let TA = null, HALL = null, SPID = null; // tale.js, hall.js, spiders.js
 let aim = null, owlK = 0;
 function take() {
   if (!play) return;
-  if (STAR4 && STAR4.cine()) { STAR4.skip(); return; } if (aim) { const o = aim; aim = null; take.t = T; if (o.kind === 'use') { o.u.act(); return; }
+  if (STAR4 && STAR4.cine()) { STAR4.skip(); return; } if (HALL && HALL.cine()) { HALL.skip(); return; } if (aim) { const o = aim; aim = null; take.t = T; if (o.kind === 'use') { o.u.act(); return; }
     if (o.kind === 'hide') { o.opened = true; snd.open(o.type); if (!o.secret) { inv.match = Math.min(99, inv.match + 3); o.wait = RESPAWN; setTimeout(() => { snd.take(); toast('+3 matches', 'match'); recipeTip(); }, 380); } save(); return; }
     if (o.kind === 'secret') { items.add(o.i); snd.secret(); toast(SEC[o.i][1], SEC[o.i][2]); if (items.size === NEED && found.size < PLACES.length) toast('That is enough for the portal. Some locations are still hidden.'); else if (items.size === SECRETS.length) toast('That was the last secret item.'); }
     else { inv[o.kind]++; o.wait = LV.wait && LV.wait(P) || RESPAWN; // under the lid of level 5 things grow back quickly, so nobody is ever stuck
@@ -548,11 +548,11 @@ function travel(n, fresh) { save(); const bag = JSON.stringify({ lore, inv, arm:
 const KEY = 'the-stag-below-', SAVE = KEY + SLOT + LEVEL;
 // A count from 0 to 1, with a limit for every level. signs.js and net.js use it.
 const STEPS = [0, .12, .25, .33, .45, .6, .75, .9, 1], marked = () => STEPS[Math.min(LEVEL, Object.keys(lore.gifts).length)];
-const state = () => ({ v: 1, level: LEVEL, at: Date.now(), lore, arm: ARM.met ? ARM.n : undefined, pet: CR ? CR.state() : undefined, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch }, loc: [...found], items: [...items], ev: [...ev], inv: { ...inv }, burnt: [...burnt], seen: Array.from({ length: Math.ceil(seen.length / 4) }, (_, i) => (seen[i * 4] | (seen[i * 4 + 1] || 0) << 1 | (seen[i * 4 + 2] || 0) << 2 | (seen[i * 4 + 3] || 0) << 3).toString(16)).join(''), portal, done, played, dusk: SG.dusk(), mood, lamp, mapOn, feet: snd.feet(), tune: snd.music(), fx: { ...fx } });
+const state = () => ({ v: 1, level: LEVEL, at: Date.now(), lore, arm: ARM.met ? ARM.n : undefined, pet: CR ? CR.state() : undefined, hall: HALL && HALL.seen() ? 1 : undefined, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch }, loc: [...found], items: [...items], ev: [...ev], inv: { ...inv }, burnt: [...burnt], seen: Array.from({ length: Math.ceil(seen.length / 4) }, (_, i) => (seen[i * 4] | (seen[i * 4 + 1] || 0) << 1 | (seen[i * 4 + 2] || 0) << 2 | (seen[i * 4 + 3] || 0) << 3).toString(16)).join(''), portal, done, played, dusk: SG.dusk(), mood, lamp, mapOn, feet: snd.feet(), tune: snd.music(), fx: { ...fx } });
 const takeLore = l => { l.known.forEach(k => MAGIC.some(m => m.id === k) && !lore.known.includes(k) && lore.known.push(k)); lore.gifts = { ...l.gifts, ...lore.gifts }; keyMagic(); };
 let wiped = false; function save() { if (!started || wiped) return; try { localStorage.setItem(SAVE, JSON.stringify(state())); } catch (e) {} }
 function load(s) {
-  if (s.lore) takeLore(s.lore); if (s.arm !== undefined) { ARM.met = true; ARM.n = +s.arm || 0; } if (CR && s.pet) CR.load(s.pet);
+  if (s.lore) takeLore(s.lore); if (s.arm !== undefined) { ARM.met = true; ARM.n = +s.arm || 0; } if (CR && s.pet) CR.load(s.pet); if (HALL) HALL.load(s.hall);
   started = true; Object.assign(P, s.p); P.air = true; P.vy = 0; s.loc.forEach(i => PLACES[i] && found.add(i)); s.items.forEach(i => SEC[i] && items.add(i)); // finds from older versions that no longer exist are dropped
   for (const k in inv) inv[k] = +(s.inv[k] || 0); (s.burnt || []).forEach(burn); (s.ev || []).forEach(e => happen(e, true)); had = ev.has('d'); if (typeof s.seen === 'string') for (let i = 0; i < s.seen.length; i++) { const v = parseInt(s.seen[i], 16); for (let b = 0; b < 4; b++) if (i * 4 + b < seen.length) seen[i * 4 + b] = v >> b & 1; }
   if (s.fx) Object.assign(fx, s.fx); played = s.played || 0; done = !!s.done; SG.dusk(+s.dusk || 0); setMood(s.mood ?? 1); lamp = !!s.lamp; if (s.feet === false) setFeet(false); if (s.tune === false) setTune(false); if (s.mapOn) setMap(true); if (s.portal) { portal = s.portal; buildPortal(); swirlU.k.value = 1.4; } P.eye = P.y; unhint(); showFound();
@@ -610,14 +610,17 @@ if (LEVEL === 4) cam.far = 260, STAR4 = makeStar({ P, cam, scene, snd, LX, puffM
 // Small things (signs.js).
 if (typeof makeLevel5 === 'function') cam.far = LV.far, L5 = makeLevel5({ P, cam, scene, snd, LX, ev, meshes, puffMat, toast, tip, calm, skin: MAT.skin, floorAt, floorNear, blocked, regrid: () => regrid(), portal: () => portal, emit: id => emit(id), save: () => save(), once: k => TA.once(k), seen: k => TA.seen(k), speak: w => TA.speak(w), black: k => { fade = k; }, lampOff: () => { lamp = false; }, mark: () => STEPS.indexOf(marked()), lamp: () => lamp, me: () => ({ air: P.air, fly: fx.fly > 0 }), hands: v => SG.hand(v), mate: () => NET && NET.seen(), kind: () => { try { return NET ? NET.kind() : +(localStorage.getItem('the-stag-below-hero') || 0) === 1 ? 1 : 0; } catch (e) { return 0; } } }), buildMeshes(), regrid();
 const L5_ = typeof L5 === 'undefined' ? null : L5; // level 5, or nothing
-const SG = makeSigns({ LX, P, cam, scene, snd, waterY, blocked, floorAt, lore, touch: marked, tale: () => TA, inside: () => inside, started: () => started, played: () => played, lamp: () => lamp, burnt, portal: () => portal, vigil: () => VG, calm: () => calm, busy: () => !!(STAR4 && STAR4.cine() || L5_ && L5_.cine()), kind: () => { try { return NET ? NET.kind() : +(localStorage.getItem('the-stag-below-hero') || 0) === 1 ? 1 : 0; } catch (e) { return 0; } }, mate: () => NET && NET.seen(), me: () => ({ air: P.air, fly: fx.fly > 0 }), clock: () => T });
+const SG = makeSigns({ LX, P, cam, scene, snd, waterY, blocked, floorAt, lore, touch: marked, tale: () => TA, inside: () => inside, started: () => started, played: () => played, lamp: () => lamp, burnt, portal: () => portal, vigil: () => VG, calm: () => calm, busy: () => !!(STAR4 && STAR4.cine() || L5_ && L5_.cine() || HALL && HALL.cine()), kind: () => { try { return NET ? NET.kind() : +(localStorage.getItem('the-stag-below-hero') || 0) === 1 ? 1 : 0; } catch (e) { return 0; } }, mate: () => NET && NET.seen(), me: () => ({ air: P.air, fly: fx.fly > 0 }), clock: () => T });
+// The hall behind the bars (hall.js), and the spiders (spiders.js).
+if (typeof makeHall === 'function') HALL = makeHall({ P, cam, scene, snd, LX, puffMat, calm, ev, emit: id => emit(id), save: () => save(), black: k => { fade = k; }, busy: () => fx.fly > 0 || P.air, pet: first => { CR.rest(80); const q = CR.pets; if (!q.met) return; if (first) { q.x = P.x + (P.x > HALL2.x ? -.95 : .95); q.z = HALL2.bars + .85; q.y = P.y; q.yaw = Math.PI; } else { CR.odd(6, false); snd.cry(.55, false); } } });
+SPID = typeof SPIDERS === 'undefined' ? null : SPIDERS.make({ P, scene, snd, floorAt, blocked, waterY, level: LEVEL, loose: () => started && ev.has('hall'), over: () => !!portal });
 // Fire licks round a sigil that is a door, so that you can tell it from the ones that are only marks.
 const doorF = SEALS.flatMap(s => { const w = s.box.x1 - s.box.x0 > s.box.z1 - s.box.z0, r = 1.55; return Array.from({ length: 9 }, (_, i) => { const a = i * .698, f = new THREE.Sprite(flameM), h = Math.cos(a) * r, side = LIGHTS.find(l => l.seal === s.id); f.position.set(w ? s.x + h : lerp(s.x, side.x, .28), s.y + Math.sin(a) * r, w ? lerp(s.z, side.z, .28) : s.z + h); f.renderOrder = 7; scene.add(f); return { f, id: s.id, i }; }); });
 const put = (u, a) => u.value.set(a[0], a[1], a[2]);
 function update(dt) {
   T += dt; U.uTime.value = T;
-  const held = STAR4 && STAR4.cine(); if (play) { if (!held) walk(dt); played += dt; PLACES.forEach((p, i) => { if (!found.has(i) && p.t(P)) { found.add(i); say(p.n); snd.found(); save(); if (CR) CR.found(p.n); } }); }
-  systems(dt); if (CR) CR.step(dt, play && !held); ARM.step(dt, play && !held); if (VG) VG.step(dt, play); if (NET) NET.step(dt, T); if (STAR4) STAR4.step(dt, T, play); if (ESC) ESC.step(dt, T, play); if (typeof RING5 !== 'undefined' && RING5) RING5.step(dt, play); if (L5_) L5_.step(dt, T, play); hurtK = Math.max(0, hurtK - dt * 1.8); postU.hurt.value = hurtK;
+  const held = STAR4 && STAR4.cine() || HALL && HALL.cine(); if (play) { if (!held) walk(dt); played += dt; PLACES.forEach((p, i) => { if (!found.has(i) && p.t(P)) { found.add(i); say(p.n); snd.found(); save(); if (CR) CR.found(p.n); } }); }
+  systems(dt); if (CR) CR.step(dt, play && !held); ARM.step(dt, play && !held); if (VG) VG.step(dt, play); if (NET) NET.step(dt, T); if (STAR4) STAR4.step(dt, T, play); if (ESC) ESC.step(dt, T, play); if (typeof RING5 !== 'undefined' && RING5) RING5.step(dt, play); if (L5_) L5_.step(dt, T, play); if (HALL) HALL.step(dt, T, play); if (SPID) SPID.step(dt, T, play && !held); hurtK = Math.max(0, hurtK - dt * 1.8); postU.hurt.value = hurtK;
   doorF.forEach(q => { q.f.visible = !burnt.has(q.id); const k = .78 + .3 * Math.sin(T * 9 + q.i * 2.3) * Math.sin(T * 5.3 + q.i); q.f.scale.set(k * .9, k * 1.7, 1); });
   fade = Math.max(0, fade - dt * .6); postU.dark.value = fade;
   const m = MOODS[mood], k = 1 - Math.exp(-dt * 1.6);
@@ -629,7 +632,7 @@ function update(dt) {
     P.eye += (P.y - P.eye) * Math.min(1, dt * (P.air ? 40 : 11));
     const b = calm ? 0 : Math.sin(bob * 2.17) * .045; cam.position.set(P.x + Math.cos(P.yaw) * (calm ? 0 : Math.sin(bob * 1.08) * .03), P.eye + 1.62 + b, P.z - Math.sin(P.yaw) * (calm ? 0 : Math.sin(bob * 1.08) * .03)); cam.rotation.set(P.pitch, P.yaw, 0);
   } else { const a = calm ? 0 : Math.sin(T * .1) * .07; cam.position.set(...LV.cam.slice(0, 3)); cam.rotation.set(LV.cam[3], LV.cam[4] + a, 0); }
-  if (STAR4 && started) STAR4.camera(dt); if (L5_ && started) L5_.camera(dt); sky.position.copy(cam.position);
+  if (STAR4 && started) STAR4.camera(dt); if (L5_ && started) L5_.camera(dt); if (HALL && started) HALL.camera(dt); sky.position.copy(cam.position);
   SG.step(dt, T, play);
   // lights: lantern, shaft, pool glow, candles
   const L = (i, x, y, z, r, c, g) => { U.uLP.value[i].set(x, y, z, r); U.uLC.value[i].set(c[0] * g, c[1] * g, c[2] * g); };
@@ -659,7 +662,7 @@ function draw() { if (MENU && play) { MENU.drop(); MENU = null; } if (MENU) { ME
 function frame(t) { if (window.GAME.hold) return; requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (play || !started) update(dt); if (MENU && !play) { if (started) postU.dark.value = fade = Math.max(0, fade - dt * .6); MENU.step(dt); } draw(); }
 
 /* ---------- start ---------- */
-window.GAME = { menu: () => MENU, signs: () => SG, tale: () => TA, star: () => STAR4, esc: () => ESC, ends: () => aim && aim.u, scene, ev, net: () => NET, rite: () => RITE, LV, lore, MAGIC, openRite, travel, arms: () => ARM, vigil: () => VG, creatures: () => CR, wayBlue: () => way2, hides, snd, state, stroll, getAim: () => aim, toPath, pickPortal, items, inv, fx, burnt, cast, take, openPortal, nav, navAt, setMap, openBag, closeBag, burn, picks, regrid, portal: () => portal, PLACES, P, cam, update, draw, blocked, floorAt, walk, keys, found, renderer, setMood: i => { setMood(i, true); Object.assign(cur, JSON.parse(JSON.stringify((({ fog, top, amb, sun, shaft, far, moon }) => ({ fog, top, amb, sun, shaft, far, moon }))(MOODS[i])))); }, lamp: v => { lamp = v; }, begin, hold: false };
+window.GAME = { menu: () => MENU, signs: () => SG, tale: () => TA, star: () => STAR4, esc: () => ESC, hall: () => HALL, spiders: () => SPID, ends: () => aim && aim.u, scene, ev, net: () => NET, rite: () => RITE, LV, lore, MAGIC, openRite, travel, arms: () => ARM, vigil: () => VG, creatures: () => CR, wayBlue: () => way2, hides, snd, state, stroll, getAim: () => aim, toPath, pickPortal, items, inv, fx, burnt, cast, take, openPortal, nav, navAt, setMap, openBag, closeBag, burn, picks, regrid, portal: () => portal, PLACES, P, cam, update, draw, blocked, floorAt, walk, keys, found, renderer, setMood: i => { setMood(i, true); Object.assign(cur, JSON.parse(JSON.stringify((({ fog, top, amb, sun, shaft, far, moon }) => ({ fog, top, amb, sun, shaft, far, moon }))(MOODS[i])))); }, lamp: v => { lamp = v; }, begin, hold: false };
 // Two players (net.js): what the other one can do to this world, and what they need to know of it.
 function duo(fresh) {
   NET = makeNet({ P, cam, scene, snd, LX, toast, level: LEVEL, slot: SLOT, fresh, begin, sets: { loc: found, items, burnt, ev }, playing: () => play, begun: () => started, portal: () => portal && { x: portal.x, y: portal.y, z: portal.z }, gift: () => lore.gifts[LEVEL] ? lore.gifts[LEVEL].item : '',
