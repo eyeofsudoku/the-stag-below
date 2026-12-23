@@ -130,6 +130,7 @@ const LV = {
   solid(x, z, y) { if (STAR4 && STAR4.solid(x, z, y)) return true; if (y > 11) return false; const c = cave(x, z); return c[0] < 0 && c[2] - y < 2.3; },
   event: (id, quiet, who) => STAR4 && STAR4.event(id, quiet, who), fence: (a, b, c, d) => !!STAR4 && STAR4.fence(a, b, c, d),
   roof: (x, z) => { const c = cave(x, z); return c[0] < 0 ? c[2] : 99; }, floor: (x, z) => cave(x, z)[1],
+  ravens: [[...out4(3, 5), 14], [48, 58, 13]],
   inside: p => underTemple(p.x, p.z, p.y) ? 1 : 0, surf: p => underTemple(p.x, p.z, p.y) || Math.abs(p.y - groundH(p.x, p.z)) > .05 ? 'stone' : surfaceAt(p.x, p.z), brook: p => Math.max(0, ...FOUNT.map(q => clamp(1 - Math.hypot(p.x - q[0], p.z - q[2]) / 16))) * .6,
   mist: () => { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 32; return [HEART[0] + Math.cos(a) * r, HEART[1] + Math.sin(a) * r]; },
   motes: [-26, -26], shaft: [-26, 2, -53], lights: [{ x: -26, y: 2, z: -53, r: 13, g: .5, live: 1 }], crows: () => { const [x, z] = out4(3, 5.4), a = rnd() * 6.28; return [x + Math.cos(a) * 4.2, 3.4 + rnd(), z + Math.sin(a) * 4.2]; },

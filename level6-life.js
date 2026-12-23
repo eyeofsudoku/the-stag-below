@@ -11,7 +11,7 @@ function makeLevel5(C) {
     const now = () => c().A.currentTime + .02;
     return {
       tick(x, z, k, odd) { const g = near(x, z, 11); if (!c() || g < .03) return; const b = bus(g * g * .34, .3, pan(x, z)), t = now(); noise1(b, t, .035, 'bandpass', odd ? 2100 : 2600, 1800, 5, .8 * k); tone(b, t, .05, 'triangle', odd ? 620 : 780, 500, .25 * k); },
-      creak(x, z, g = 1, d = .7) { const n = near(x, z, 16) * g; if (!c() || n < .03) return; const b = bus(n * .5, .5, pan(x, z)), t = now(); for (let i = 0; i < 9; i++) noise1(b, t + i * d / 9 + Math.random() * .03, .06, 'bandpass', 340 + i * 26 + Math.random() * 90, 300 + i * 20, 11, .5 * Math.sin((i + 1) / 10 * 3.14)); tone(b, t, d, 'sawtooth', 96, 128, .035, d * .5); },
+      creak(x, z, g = 1, d = .7) { const n = near(x, z, 16) * g; if (!c() || n < .03 || snd.wild && snd.wild.wood(n, pan(x, z), d)) return; const b = bus(n * .5, .5, pan(x, z)), t = now(); for (let i = 0; i < 9; i++) noise1(b, t + i * d / 9 + Math.random() * .03, .06, 'bandpass', 340 + i * 26 + Math.random() * 90, 300 + i * 20, 11, .5 * Math.sin((i + 1) / 10 * 3.14)); tone(b, t, d, 'sawtooth', 96, 128, .035, d * .5); },
       foot(x, z, g = 1) { const n = near(x, z, 22) * g; if (!c() || n < .03) return; const b = bus(n * .5, .5, pan(x, z)), t = now(); tone(b, t, .11, 'sine', 120, 62, .5); noise1(b, t, .06, 'lowpass', 700, 300, .8, .4); },
       thud(g = 1, w = .8, p = 0) { if (!c()) return; const b = bus(g, w, p), t = now(); tone(b, t, .8, 'sine', 84, 34, .9); noise1(b, t, .3, 'lowpass', 420, 120, .8, .7); },
       shut(x, z, g = 1) { snd.door('slam', clamp(near(x, z, 34) * 1.2) * .55 * g, pan(x, z)); },

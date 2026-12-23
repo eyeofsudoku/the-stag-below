@@ -71,6 +71,7 @@ const LV = {
   cap: 17.5, top: 18.4,              // the wind's limit, just above the roof of the pagoda (16.3), and the highest ground you may stand on
   out: (x, z) => Math.abs(x) > 73 || z > 92 || z < -83,
   solid: () => false, roof: () => 99, floor: () => -50, // caves: none here, the temple is made of blocks
+  ravens: [[-15, 8, 12], [-24, 65, 13]],
   inside: p => !underTemple(p.x, p.z, p.y) || p.y > 10 ? 0 : p.z < -46 ? 1 : clamp((-39 - p.z) / 7),
   surf: p => (p.z < -31 && p.y < 10) || Math.abs(p.y - groundH(p.x, p.z)) > .05 ? 'stone' : surfaceAt(p.x, p.z),
   brook: p => Math.max(clamp(1 - Math.abs(p.z - streamZ(p.x)) / 20) ** 2, 2 * clamp(1 - Math.hypot(p.x - 61, p.z - 18) / 22) ** 2),

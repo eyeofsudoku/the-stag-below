@@ -232,6 +232,7 @@ const LV = {
   solid(x, z, y = z > 15 ? HY : 0) { if (z < 15) return !(inR(x, z) || Math.abs(x) < .86 && z > 4); if (low6(z, y)) return !(Math.abs(x) < .86 && z < 36.4); return z < 39.3 && (y > HY + 3.1 || !inHouse(x, z) && !(ST6.long && z > 26 && z < 29 && x > 0 && x < 60)); },
   roof(x, z, y = z > 15 ? HY : 0) { if (z < 5) return z > -12 ? Math.abs(x) < 2.1 && z < -8 ? 4.2 : HALL.rh : Math.abs(x) > 19.9 ? 4.1 : 6.8; if (z < 15 || low6(z, y)) return z > STAIR.z0 && ST6.hatch ? HY + HH : z > STAIR.foot ? HY - .3 : 3; return z < 39.3 ? HY + HH : 99; },
   floor(x, z, y = z > 15 ? HY : 0) { if (z < STAIR.foot) return z < 15 || y < 5.5 ? 0 : HY; if (y < 5.5) return stairY(z); return ST6.hatch && Math.abs(x) < STAIR.w && z > STAIR.z0 && z < STAIR.z1 ? stairY(z) : HY; },
+  ravens: [[-5.6, 50.4, 9]],
   below: () => false, inside: p => p.y < 5.4 ? 1 : p.z < 39.1 ? .62 : 0, surf: p => p.y < 5.4 ? 'stone' : p.z < 39.1 ? 'wood' : p.z < 41.4 && Math.abs(p.x) < 1.9 ? 'stone' : Math.abs(p.x) < 1.2 ? 'mud' : 'leaf', brook: p => p.z < 0 ? clamp(1 - Math.hypot(p.x, p.z - HALL.z) / 14) * .5 : 0,
   event: (id, quiet, who) => { if (SIX) SIX.event(id, quiet, who); if (L5) L5.event(id, quiet, who); },
   mist: () => [range(-19, 19), range(44, 66)], motes: [0, 34], shaft: [0, -60, -36], lights: [], crows: () => { const i = [2, 5, 9][rnd() * 3 | 0], [x, z] = TREES6[i]; return [x + range(-.8, .8), HY + 3.1, z + range(-.8, .8)]; },

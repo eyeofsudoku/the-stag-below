@@ -94,7 +94,7 @@ function makeSigns(C) {
     const S = D.S, p = S.G.position, d = Math.hypot(P.x - p.x, P.z - p.z), a = ang(p.x, p.z), fog = U.uFar.value; D.age += dt; D.late += dt; D.eye = (D.eye || 0) - dt; if (D.eye <= 0) { D.eye = .25; D.sees = d < fog * .7 && a < .75 && clear(P.x, P.y + 1.6, P.z, p.x, p.y + 1.2, p.z); }
     S.far.value = lerp(fog, Math.max(fog, 66), smooth((fog - 3 - d) / 12)); if (!D.twig && d < 19) { D.twig = 1; const b = Math.atan2(p.x - P.x, p.z - P.z); snd.door('twig', .5, clamp(-Math.sin(b - P.yaw - Math.PI), -.8, .8)); } // a branch cracks, so that you look
     const hidden = a > cam.fov * .0175 * Math.max(1, cam.aspect) * .5 + .45 && d > 20 || d > fog; if (D.sees && a < .5) D.seen += dt; if ((D.seen > 1.2 || D.near > 2) && D.key) { once(D.key); D.key = null; }
-    const to = clamp(turn(D.h, Math.atan2(P.x - p.x, P.z - p.z)), -1.25, 1.25), next = s => { D.st = s; D.late = 0; }; let yaw = 0, nod = 0, alert = 0, go = 0;
+    const to = clamp(turn(D.h, Math.atan2(P.x - p.x, P.z - p.z)), -1.25, 1.25), next = s => { D.st = s; D.late = 0; if (s === 'bolt' && snd.alarm) snd.alarm(d, Math.atan2(P.x - p.x, P.z - p.z)); }; let yaw = 0, nod = 0, alert = 0, go = 0;
     if (D.st === 'graze') { if (d < 8.5 || (D.near += a < .5 && d < 14 ? dt * (D.sees ? 1 : .6) : 0) > 3) { next('rise'); S.to('eat', 8.05, .45); } }
     else if (D.st === 'rise') { alert = 1; yaw = D.late > .7 ? to : 0; if (D.late > 1.7) { next('look'); S.to('idle', 0, .6); } }
     else if (D.st === 'look') { alert = 1; yaw = to; nod = .06; if (D.late > 2.8 || d < 6) { next(d < 6 ? 'bolt' : 'walk'); S.to(D.st === 'bolt' ? 'gallop' : 'walk', 0, D.st === 'bolt' ? .3 : .7); D.want = way(p.x, p.z); } }

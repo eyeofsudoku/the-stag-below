@@ -161,6 +161,7 @@ function makeMenuScene({ renderer, calm, look = {} }) {
     t += dt; const song = window.MENU_SONG ? window.MENU_SONG.time() : -1, was = clock; clock = song >= 0 ? song % TURN : (clock + dt) % TURN;
     if (Math.abs(clock - was) < 1 || clock < was) { // not on the jump when the song starts
       if (cross(was, clock, STILL[0])) hush = 1; if (cross(was, clock, STILL[0] + .75)) hear(1, turnN % 2 ? -1 : 1); if (cross(was, clock, STILL[1])) { hush = 0; leave(); crows.go(crows[2 + (turnN % 3)]); for (const c of crows) if (c.spot === -2) crows.go(c); turnN++; }
+      if (turnN % 2 === 0 && cross(was, clock, 5.6)) { crows.go(crows[2 + (turnN / 2 % 3)]); if (song >= 0 && window.MENU_SONG.caw) window.MENU_SONG.caw(turnN); }
       CALM.forEach(([a, b], i) => { if (cross(was, clock, a)) hear(0, (turnN + i) % 2 ? 1 : -1); if (cross(was, clock, b)) { leave(); if (crows.length > 4) crows.go(crows[3 + ((turnN + i) % 4)]); } }); }
     else { hush = clock > STILL[0] && clock < STILL[1] ? 1 : 0; if (!hush) leave(); }
     rate += ((hush ? .03 : 1) - rate) * (1 - Math.exp(-dt * (hush ? 5 : 1.4))); const ds = dt * rate; ts += ds; time.value = ts;
