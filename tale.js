@@ -19,7 +19,7 @@ function makeTale(C) {
   /* ---------- the thing itself ---------- */
   const K = KEEP_AT, it = K && (K.mark ? K.at(2.92, 0, -.5) : [K.x, K.top ? LV.floor(-26, -53) + K.top + .3 : K.f + .8, K.z]), spr = (m, k, o) => { const s = new THREE.Sprite(m); s.scale.set(k, k, 1); s.renderOrder = o; s.visible = false; if (it) s.position.set(...it); scene.add(s); return s; };
   const thing = spr(new THREE.SpriteMaterial({ map: ICON[TALE.keep[L][1]], alphaTest: .5 }), .42, 5), shine = spr(C.puffMat(0xcfe0ff, .3, 1), 1, 6), sight = spr(new THREE.SpriteMaterial({ map: TEX.puff, color: 0xcfe0ff, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending }), 1, 9);
-  function take(quiet, who) { if (kept.has(L)) return; kept.add(L); save(); if (quiet) return; const k = TALE.keep[L]; snd.keep(); C.say(k[0]); C.toast(who ? `${who} found: ${k[0]}` : k[0], k[1]); C.toast(k[2]); C.toast(TALE.ui.stays); }
+  function take(quiet, who) { if (kept.has(L)) return; nextCall = Math.max(nextCall, 60); kept.add(L); save(); if (quiet) return; const k = TALE.keep[L]; snd.keep(); C.say(k[0]); C.toast(who ? `${who} found: ${k[0]}` : k[0], k[1]); C.toast(k[2]); C.toast(TALE.ui.stays); }
   const uses = []; if (it) uses.push({ x: it[0], y: it[1], z: it[2], r: 2.1, on: () => !kept.has(L), verb: () => 'Take it', act: () => C.emit('k') });
   let knocked = -99; if (K && K.mark) { const m = K.at(2.9, 0, 0); uses.push({ x: m[0], y: m[1], z: m[2], r: 2.2, on: () => kept.has(L) && T0 - knocked > 6.5, verb: () => TALE.ui.knock, act() { knocked = T0; snd.knock(3, 'wood', .7); setTimeout(() => snd.knock(2, 'under', 1), 3300); } }); }
 
@@ -33,8 +33,14 @@ function makeTale(C) {
   const ending = then => { if (pages.has(L)) { then(); return; } pages.add(L); save(); show(L, then); };
 
   /* ---------- sounds that come and go ---------- */
-  let T0 = 0, tuneT = 2, humT = 40, knockT = 6, told = false, hums = 0; const line = $('line');
-  function whisper(w = TALE.whisper[L], g) { snd.whisper(w[1], g); line.textContent = w[0]; line.classList.add('on'); setTimeout(() => line.classList.remove('on'), 4200); }
+  let T0 = 0, tuneT = 2, humT = 40, calm = 0, nextCall = 45, lastCall = 0, knockT = 6, told = false, hums = 0; const line = $('line');
+  // Calls from far away (call.wav): once at one place in each level, later very seldom, from a direction you are not looking in.
+  const CALL_AT = { 1: LV.n === 1 && SPOTS.well, 2: [-33, 33], 3: [-25, 17], 4: [48, 58], 5: [0, -21] }[L];
+  function calling(dt) {
+    nextCall -= dt; calm = C.quiet() && (!it || kept.has(L) || Math.hypot(P.x - it[0], P.z - it[2]) > 36) ? calm + dt : 0; if (nextCall > 0 || calm < 4) return; const k = 'final' + L, first = !seen.has(k), said = [1, 2, 3, 4, 5].filter(n => n <= L && n !== lastCall), n = first ? L : said[Math.random() * said.length | 0] || 1; if (first ? !CALL_AT || Math.hypot(P.x - CALL_AT[0], P.z - CALL_AT[1]) > (L === 5 ? 13 : 8) : false) return;
+    if (!snd.call(P.yaw + Math.PI + (Math.random() < .5 ? -1 : 1) * (.5 + Math.random() * .7), first ? 1 : .55 + Math.random() * .3, n)) { nextCall = 5; return; } lastCall = n; nextCall = 540 + Math.random() * 420; humT = Math.max(humT, 25); if (first) { seen.add(k); save(); }
+  }
+  function whisper(w = TALE.whisper[L], g) { if (w !== TALE.whisper[L] || !snd.said(L)) snd.whisper(w[1], g); line.textContent = w[0]; line.classList.add('on'); setTimeout(() => line.classList.remove('on'), 4200); }
   return {
     speak: whisper, sheet, uses, kept, pages, page, ending, state, max: () => max, name: n => NAMES[n], seen: k => seen.has(k), again: (...k) => { k.forEach(q => seen.delete(q)); save(); }, once: k => { if (seen.has(k)) return false; seen.add(k); save(); return true; },
     event(id, quiet, who) { if (id === 'k') take(quiet, who); },
@@ -45,7 +51,7 @@ function makeTale(C) {
       if (on && !K.mark && (tuneT -= dt) < 0 && d < 15) { tuneT = 8.5; snd.box(clamp(1.15 - d / 15)); if (LV.n > 1) C.tip('tune', TALE.ui.near, 0); }
       if (on && K.mark && (knockT -= dt) < 0 && d < 34) { knockT = 13; snd.knock(3, 'wood', .5 * clamp(1.2 - d / 34)); setTimeout(() => snd.knock(2, 'under', clamp(1.3 - d / 34)), 2700); }
       if (K && K.mark && d < 3.2) C.tip('mark', TALE.ui.mark, 0);
-      const pet = C.pet(); if (pet && (humT -= dt) < 0) { humT = 55 + Math.random() * 50; if (hums++ % 3 === 1) { const t = snd.hum(.9, 4 + Math.random() * 3 | 0); C.odd(t); humT += 30; } else snd.hum(.9); } // sometimes it breaks off
+      calling(dt); const pet = C.pet(); if (pet && (humT -= dt) < 0) { humT = 55 + Math.random() * 50; if (hums++ % 3 === 1) { const t = snd.hum(.9, 4 + Math.random() * 3 | 0); C.odd(t); humT += 30; } else snd.hum(.9); } // sometimes it breaks off
       const g = C.portal(); if (g && !told && Math.hypot(P.x - g.x, P.z - g.z) < 9 && Math.abs(P.y - g.y) < 5) { told = true; whisper(); }
     },
     bar(el, pic) { const out = []; for (let n = 1; n <= max; n++) { if (kept.has(n)) { const i = pic(TALE.keep[n][1], 'x'); i.title = TALE.keep[n][0]; out.push(i); } else out.push(el('i')); } return out; },
