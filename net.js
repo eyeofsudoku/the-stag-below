@@ -36,7 +36,7 @@ function makeNet(C) {
     c.on('data', m => { if (c === con && m && typeof m === 'object') try { take(m); } catch (e) { console.warn('net', e); } });
     c.on('close', () => { if (c === con) lost(); }); c.on('error', () => { if (c === con) lost(); });
   }
-  function lost() { if (!live && role === 'host') return; const was = live; live = false; con = null; if (was && mate && mate.hi) { gone = Date.now(); C.toast(`${other()} is gone. Everything found stays found.`); } light.y = -99; if (full) return; status(role === 'host' ? `${other()} is gone. Waiting for them to come back…` : 'Lost the connection. Trying again…'); if (role === 'guest') later(reach, 1.5); C.changed(); }
+  function lost() { if (!live && role === 'host') return; const was = live; live = false; con = null; if (was && mate && mate.hi) { gone = Date.now(); setTimeout(() => { if (!live) C.changed(); }, 20500); C.toast(`${other()} is gone. Everything found stays found.`); } light.y = -99; if (full) return; status(role === 'host' ? `${other()} is gone. Waiting for them to come back…` : 'Lost the connection. Trying again…'); if (role === 'guest') later(reach, 1.5); C.changed(); }
 
   /* ---------- what is said ---------- */
   function hello() { send({ t: 'hi', v: 1, here: role === 'host' || !!C.slot, level: C.level, name, hero: kind, loc: [...sets.loc], items: [...sets.items], burnt: [...sets.burnt], ev: [...sets.ev], portal: C.portal(), gift: C.gift() }); for (const k in known) for (const i of sets[k]) known[k].add(i); giftOut = C.gift(); }
