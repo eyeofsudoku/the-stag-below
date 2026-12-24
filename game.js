@@ -10,7 +10,7 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(68, 1, .08, 1
 const rt = new THREE.WebGLRenderTarget(400, 260, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
 
 const meshes = {}, buildMeshes = () => { const out = []; for (const k in batches) { const m = new THREE.Mesh(batches[k].geo(), MAT[k]); m.frustumCulled = false; if (MAT[k].transparent) m.renderOrder = 2; meshes[k] = m; scene.add(m); out.push(m); delete batches[k]; } return out; };
-buildMeshes();
+if (typeof holdTorches === 'function') holdTorches(); buildMeshes();
 INST.forEach(m => scene.add(m));
 
 /* sky */

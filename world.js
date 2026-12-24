@@ -97,7 +97,7 @@ const DOOR = { x: -8.7, w: 1.15, y: 3, h: 3.2 };
   box(-4, 6.4, -11.2, 4, 7.4, -9.8, 'carved', { fit: 4, k: 1.15 }); box(-2.6, 7.4, -11, .9, 8.1, -10);
   box(-9, 1, -11, -3.4, 3.2, -10); box(-12, 1, -11, -9, 2.6, -10); box(3.4, 1, -11, 6, 4, -10); box(8, 1, -11, 13, 2.8, -10);
   for (const [x, z, h, w] of [[-9, -17, 6.6, 1], [9, -17, 4.2, 0], [-9, -23, 3.1, 0], [9, -23, 6.6, 1], [-9, -29, 6.6, 1], [9, -29, 2.7, 0]]) column(x, z, 1.8, 1.8 + h, .5, !!w);
-  box(-9.6, 8.4, -29.6, -8.4, 9.1, -22.4, 'brick', { k: .95 });
+  box(-9.6, 8.4, -29.6, -8.4, 9.1, -27.8, 'brick', { k: .95 }); // broken off: the next column no longer reaches it
   // toppled columns
   const fall = (x, z, a, L) => { const c = Math.cos(a), s = Math.sin(a); beam(B('brick'), [x, 2.42, z], [x + c * L, 2.42, z + s * L], .5, .45, 8); for (let t = .4; t < L; t += .8) posts.push({ x: x + c * t, z: z + s * t, r: .5, y0: 1.8, y1: 2.88 }); };
   fall(3.4, -16, .35, 3.6); fall(-7.4, -24, .9, 2.8); fall(12, -31, 2.3, 4);
@@ -143,7 +143,7 @@ const DOOR = { x: -8.7, w: 1.15, y: 3, h: 3.2 };
   beam(B('brick'), [-9, -1.4, -69], [-5, -1.7, -64], .66, .6, 8); for (let t = 0; t <= 1; t += .2) posts.push({ x: lerp(-9, -5, t), z: lerp(-69, -64, t), r: .65, y0: -3, y1: -.9 });
   for (let i = 0; i < 22; i++) { const s = range(.2, .6), x = range(-12, 12), z = range(-78, -56); if (Math.abs(x) < 2 + s || (x > 9 && z < -67 && z > -73)) continue; const y = Math.abs(x) < 7 + s && z < -60 && z > -74 ? -2.5 : -2; box(x - s, y - .1, z - s, x + s, y + s, z + s * .8, 'rock'); }
   // roots
-  for (let i = 0; i < 22; i++) { const s = rnd() < .5 ? -1 : 1, x = s * range(2.6, 3.8), z = range(-70, -64), L = range(1.5, 6.5); beam(B('bark'), [x, 10.2, z], [x - s * range(0, 1.2), 9.6 - L * .5, z + range(-.5, .5)], .13, .08, 4, { k: 1.3 }); beam(B('bark'), [x - s * .5, 9.8 - L * .5, z], [x - s * range(0, .8), 9.4 - L, z + range(-.4, .4)], .07, .02, 3, { k: 1.3 }); }
+  for (let i = 0; i < 22; i++) { const s = rnd() < .5 ? -1 : 1, x = s * range(2.6, 3.8), z = range(-70, -64), L = range(1.5, 6.5); const e = [x - s * range(0, 1.2), 9.6 - L * .5, z + range(-.5, .5)]; beam(B('bark'), [x, 10.2, z], e, .13, .08, 4, { k: 1.3 }); beam(B('bark'), [e[0], e[1] + .06, e[2]], [x - s * range(0, .8), 9.4 - L, z + range(-.4, .4)], .07, .02, 3, { k: 1.3 }); }
   // the stag, seated
   const S = (a, b, c, d, e, f, m = 'brick', k = 1.35) => box(a, b, c, d, e, f, m, { k });
   S(-4, -2, -81, 4, -1.6, -75.4, 'flag'); S(-3.4, -1.6, -81, 3.4, -1.2, -76); S(-2.6, -1.2, -81, 2.6, .9, -78.4, 'carved');

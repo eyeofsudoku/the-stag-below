@@ -60,7 +60,11 @@ function glowcap(x, z, s, c) {
 }
 let FLAME = EMBER; // the light of torches and braziers
 const brazier = (x, y, z, k = 1) => { beam(B('rock'), [x, y - .2, z], [x, y + .75, z], .3, .16, 6, { k: 1.2 }); beam(B('rock'), [x, y + .7, z], [x, y + 1, z], .2, .48, 8, { k: 1.2 }); posts.push({ x, z, r: .4, y0: y - 1, y1: y + 1 }); FIRES.push([x, y + 1.3, z, 1.7 * k]); lamp3(x, y + 1.9, z, 11, FLAME, 1.05 * k); };
-const torch = (x, y, z) => { FIRES.push([x, y, z, .9]); beam(B('bark'), [x, y - .7, z], [x, y - .12, z], .05, .08, 5, { k: 1.4 }); lamp3(x, y + .3, z, 8, FLAME, .8); };
+// The iron arm that holds a torch at x, y, z: the wall stands u, v away from it.
+const torchArm = (x, y, z, u, v) => { const iron = { k: .45 }, h = y - .42, d = Math.hypot(u, v), at = (e, q) => [x + u / d * e, q, z + v / d * e];
+  beam(B('bark'), at(0, h), at(d + .12, h - .1), .025, .035, 5, iron); beam(B('bark'), at(.02, h - .24), at(d + .12, h - .3), .018, .025, 4, iron); for (const q of [h - .26, h - .03]) beam(B('bark'), [x, q, z], [x, q + .06, z], .1, .1, 7, iron); beam(B('bark'), at(d - .02, h - .22), at(d + .08, h - .22), .17, .17, 6, iron); };
+// wall: [u, v] from the torch to its wall. Without it, holdTorches looks for the nearest one.
+const TORCHES = [], torch = (x, y, z, wall) => { if (wall) torchArm(x, y, z, ...wall); else TORCHES.push([x, y, z]); FIRES.push([x, y, z, .9]); beam(B('bark'), [x, y - .7, z], [x, y - .12, z], .05, .08, 5, { k: 1.4 }); lamp3(x, y + .3, z, 8, FLAME, .8); };
 const slabUp = (x, z, h, w, a, g = groundH(x, z)) => { const c = Math.cos(a) * w, s = Math.sin(a) * w; beam(B('rock'), [x, g - .5, z], [x + (hash(x, z, 3) - .5) * .5, g + h, z + (hash(z, x, 3) - .5) * .5], w, w * .7, 5, { k: 1.25 }); posts.push({ x, z, r: w * .9, y0: g - 1, y1: g + h }); };
 
 function buildGround(land = true) { // land: false leaves the open ground to the level
@@ -71,6 +75,9 @@ function buildGround(land = true) { // land: false leaves the open ground to the
     if (high && (!PITS || z > 6)) continue; // over a pit, and the tops of the hills: a lid, only shown to someone who is outside
     const vert = (a, c) => { const p = P(a, c); if (high) p[1] = Math.min(p[1], 17.5); b.v(p, norm(a, c), up ? [(a + c), p[1] / 3] : [a, -c], age(p[0], 0, p[2], up ? 1.25 : 1.05), 1); }; vert(i, j); vert(i, j + 1); vert(i + 1, j); vert(i + 1, j); vert(i, j + 1); vert(i + 1, j + 1);
   }
+  if (land && !PITS) for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { // the hill above a gate reaches down behind the gate's wall
+    const x = i * CELL - HALF + 1, z = j * CELL + N0 + 1, m = MOUTHS.find(m => Math.abs(x - m[0]) < 8 && Math.abs(z - m[1] + 1) < 1); if (!m) continue; const a = P(i, j), c = P(i + 1, j), y = m[2] + 9; if (Math.min(a[1], c[1]) < y || Math.min(a[1], c[1], P(i, j - 1)[1], P(i + 1, j - 1)[1]) > 21) continue; let up = 0; for (let k = 1; k < 9; k++) for (const e of [i, i + 1]) up = Math.max(up, P(e, j - k)[1] - P(e, j)[1]); if (up < 1) continue; // a flat top is not seen from below
+    quad(B('rock'), [a[0], y, a[2]], [c[0], y, c[2]], c, a, [[a[0] / 3, y / 3], [c[0] / 3, y / 3], [c[0] / 3, c[1] / 3], [a[0] / 3, a[1] / 3]], { sky: 1 }); }
   if (PITS) for (const m of MOUTHS) for (let i = -12; i < 12; i += 3) for (let y = 9; y < 17; y += 3) { const z = m[1] - 2.1, p = (a, c) => [m[0] + a, c, z - (c - 9) * .06]; quad(LID, p(i, y), p(i + 3, y), p(i + 3, y + 3), p(i, y + 3), [[i / 3, y / 3], [i / 3 + 1, y / 3], [i / 3 + 1, y / 3 + 1], [i / 3, y / 3 + 1]], { sky: 1 }); } // the cliff above each way in
   // caves: one mesh for the floor, one for the ceiling that curves down into walls
   const X0 = Math.floor(Math.min(...CAVES.map(s => Math.min(s[0], s[2]) - s[4]))) - 3, X1 = Math.max(...CAVES.map(s => Math.max(s[0], s[2]) + s[4])) + 3, Z0 = Math.floor(Math.min(...CAVES.map(s => Math.min(s[1], s[3]) - s[4]))) - 3; // every cave, whole
@@ -92,4 +99,13 @@ function gates(signs, glows) {
   card(B(signs[i]), x, f + 7.6, z + .12, 3.4, 3.4, 0, { tint: [1, 1, 1], sky: 1, n: [0, 0, 1] }); for (const s of [-1, 1]) torch(x + s * 2.7, f + 2.9, z + .35); lamp3(x, f + 8.6, z + 1.6, 9, glows[i], .8);
   rubble(x, z + 5, 4.4, 8, 9, f);
 });
+}
+
+// Every torch is held by an iron arm from the nearest wall. Called once, when all walls stand (game.js).
+function holdTorches() {
+  for (const [x, y, z] of TORCHES) { const h = y - .42; let d = 1.3, wx = 0, wz = 0;
+    for (const b of boxes) { if (h < b.y0 || h > b.y1) continue; const u = clamp(x, b.x0, b.x1), v = clamp(z, b.z0, b.z1), e = Math.hypot(u - x, v - z); if (e > .03 && e < d) { d = e; wx = u; wz = v; } }
+    for (const p of posts) { if (h < p.y0 || h > p.y1) continue; const e = Math.hypot(x - p.x, z - p.z) - p.r * .8; if (e > .03 && e < d) { d = e; wx = x + (p.x - x) / (e + p.r * .8) * e; wz = z + (p.z - z) / (e + p.r * .8) * e; } }
+    for (let i = 0; i < 24; i++) { const a = i * .2618, c = Math.cos(a), s = Math.sin(a); for (let e = .1; e < d; e += .05) { const q = cave(x + c * e, z + s * e); if (cave(x, z)[0] < 0 && (q[0] >= 0 || q[2] < h)) { d = e; wx = x + c * e; wz = z + s * e; break; } } }
+    if (d < 1.25) torchArm(x, y, z, wx - x, wz - z); else TORCHES.loose = (TORCHES.loose || 0) + 1; }
 }
