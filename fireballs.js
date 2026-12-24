@@ -1,0 +1,83 @@
+// fireballs.js: level 4, once the whole star burns. A witch on the hills who can see you screams and throws a ball of fire.
+// It never hits: it comes down beside you, and only its sparks touch you. Under a roof, or behind a wall, nobody throws.
+// folk: the figures of star.js. on(): may they throw at all? The music can ask throwing() and sinceHit().
+function makeFireballs(C, folk, on) {
+  const { P, scene, snd, LX } = C, REACH = 35, NEAR = 14, UP = 34, R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const sprite = (c, o, n = 8) => { const s = new THREE.Sprite(C.puffMat(c, o, 1)); s.renderOrder = n; s.visible = false; scene.add(s); return s; };
+
+  /* ---------- sounds: one file, cut into pieces ---------- */
+  const CUT = { throw1: [0.1, 1.4], throw2: [1.65, 1.692], throw3: [3.492, 1.6], throw4: [5.242, 2.8], hit: [8.192, 0.95], wren1: [9.292, 1.25], wren2: [10.692, 1.25], wren3: [12.092, 1.4], rook1: [13.642, 1.25], rook2: [15.042, 1.25], rook3: [16.442, 1.4] }; let buf = null, asked = false, cry = null;
+  const load = () => { const q = snd.ctx && snd.ctx(); if (asked || !q) return; asked = true; fetch('fireballs.mp3' + FRESH).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && q.A.decodeAudioData(a)).then(b => { buf = b; }).catch(() => {}); };
+  const panOf = (x, z) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz) || 1; return clamp((dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw)) / d, -1, 1) * .75; };
+  function sound(name, { g = 1, room = .3, x = P.x, z = P.z, top = 12000, rate = 1 } = {}) {
+    const q = snd.ctx && snd.ctx(); if (!q || !buf) return null; const { A } = q, [from, len] = CUT[name], s = A.createBufferSource(), f = A.createBiquadFilter(), p = A.createStereoPanner ? A.createStereoPanner() : A.createGain(), d = A.createGain(), w = A.createGain();
+    s.buffer = buf; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.value = top; if (p.pan) p.pan.value = panOf(x, z); d.gain.value = g; w.gain.value = g * room; s.connect(f).connect(p); p.connect(d).connect(q.dry); p.connect(w).connect(q.wet); s.start(A.currentTime, from, len); s.onended = () => { d.disconnect(); setTimeout(() => w.disconnect(), 100); }; return { s, d, w, A };
+  }
+  // The rush of the ball through the air, ending as it lands.
+  function rush(b) { const q = snd.ctx && snd.ctx(); if (!q) return; const { A } = q, t = A.currentTime, s = A.createBufferSource(), f = A.createBiquadFilter(), e = A.createGain(), p = A.createStereoPanner ? A.createStereoPanner() : A.createGain(); s.buffer = q.nb; s.loop = true; f.type = 'bandpass'; f.Q.value = .9; f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(1000, t + b.dur); e.gain.setValueAtTime(.001, t); e.gain.exponentialRampToValueAtTime(b.mate ? .06 : .22, t + b.dur * .92); e.gain.linearRampToValueAtTime(0, t + b.dur + .05); if (p.pan) { p.pan.setValueAtTime(panOf(b.a[0], b.a[2]), t); p.pan.linearRampToValueAtTime(panOf(b.x, b.z), t + b.dur); } s.connect(f).connect(e).connect(p).connect(q.dry); s.start(t, Math.random() * 2); s.stop(t + b.dur + .1); }
+  function scream(b, who) { // Wren or Rook. A new cry cuts the one before it, so they never pile up.
+    const voice = (who.kind ? 'rook' : 'wren') + (1 + (b.n % 3)); if (b.mate) { const d = Math.hypot(who.x - P.x, who.z - P.z); sound(voice, { g: .55 * clamp(1 - d / 60), room: .6, x: who.x, z: who.z, top: 5000, rate: R(.96, 1.05) }); return; }
+    if (cry) { const t = cry.A.currentTime; cry.d.gain.setTargetAtTime(0, t, .03); cry.w.gain.setTargetAtTime(0, t, .03); } cry = sound(voice, { g: .62, room: .22, rate: R(.95, 1.06) });
+  }
+
+  /* ---------- who can see whom ---------- */
+  const inBox = (x, y, z, m) => boxes.some(b => !b.hid && x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m && y > b.y0 && y < b.y1) || posts.some(p => y > p.y0 && y < p.y1 && Math.hypot(x - p.x, z - p.z) < p.r + m);
+  // Is there open air between two points? The ground, the walls and the standing stones are asked.
+  function open(a, b) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = 26; for (let i = 2; i < n; i++) { const t = i / n; if (groundH(a[0] + d[0] * t, a[2] + d[2] * t) > a[1] + d[1] * t) return false; }
+    for (const q of boxes) { if (q.hid) continue; let lo = .06, hi = 1; for (const [i, u, v] of [[0, q.x0, q.x1], [1, q.y0, q.y1], [2, q.z0, q.z1]]) { if (Math.abs(d[i]) < 1e-6) { if (a[i] < u || a[i] > v) hi = -1; continue; } const s = (u - a[i]) / d[i], e = (v - a[i]) / d[i]; lo = Math.max(lo, Math.min(s, e)); hi = Math.min(hi, Math.max(s, e)); } if (lo < hi) return false; }
+    const L = d[0] * d[0] + d[2] * d[2]; for (const q of posts) { const t = clamp(((q.x - a[0]) * d[0] + (q.z - a[2]) * d[2]) / L), y = a[1] + d[1] * t; if (t > .06 && y > q.y0 && y < q.y1 && Math.hypot(a[0] + d[0] * t - q.x, a[2] + d[2] * t - q.z) < q.r) return false; } return true;
+  }
+  const height = S => S.G.scale.y * 1.5, sees = (S, w) => { if (!S.on || S.near < .8) return false; const p = S.G.position, d = Math.hypot(p.x - w.x, p.z - w.z); return d < REACH && d > (S.broom ? 6 : NEAR) && p.y - w.y < UP && open([p.x, p.y + height(S), p.z], [w.x, w.y + 1.5, w.z]); };
+  const me = { mate: false }; const people = () => { const L = []; if (C.inside() < .4 && !underTemple(P.x, P.z, P.y)) L.push(Object.assign(me, { x: P.x, y: P.y, z: P.z, kind: C.kind() })); const m = C.mate && C.mate(); if (m && !underTemple(m.x, m.z, m.y)) L.push({ x: m.x, y: m.y, z: m.z, kind: m.kind, mate: true }); return L; };
+
+  /* ---------- balls, sparks, small fires where they fell ---------- */
+  const TAIL = 9, balls = Array.from({ length: 4 }, () => { const l = { x: 0, y: -99, z: 0, r: 12, c: FIRE4, g: 0 }; LX.push(l); return { on: 0, l, core: sprite(0xffe0a0, 1, 9), fire: sprite(0xff7a20, .95), glow: sprite(0xff4a10, .3, 7), tail: Array.from({ length: TAIL }, (_, i) => sprite(i % 2 ? 0xff5a14 : 0xff9a38, .7)), at: [], p: [0, 0, 0] }; });
+  const bits = Array.from({ length: 56 }, (_, i) => Object.assign({ s: sprite(i % 3 ? 0xff8a2a : 0xffd890, 1, 9), t: 0 })); let bitN = 0;
+  const spots = Array.from({ length: 4 }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5), new THREE.MeshBasicMaterial({ map: TEX.puff, color: 0x000000, transparent: true, opacity: 0, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 2; scene.add(m); return { m, t: 99, f: [] }; }); let spotN = 0;
+  // The flames of all four places in one draw call, drawn like those on the burning lines.
+  const FL = 7, uT = { value: 0 }, fo = new THREE.InstancedBufferAttribute(new Float32Array(spots.length * FL * 4), 4), fg = new THREE.InstancedBufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); fg.setIndex([0, 1, 2, 0, 2, 3]); fg.setAttribute('o', fo); fg.instanceCount = spots.length * FL;
+  const flames4 = new THREE.Mesh(fg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: uT }, vertexShader: 'attribute vec4 o;uniform float t;varying vec2 v;varying float p;void main(){p=fract(o.x*3.7+o.z*5.3)*6.28;v=position.xy;vec4 q=viewMatrix*vec4(o.xyz,1.);vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;float s=o.w*(.86+.2*sin(t*9.+p*3.)+.12*sin(t*17.+p));q.xyz+=vec3(1.,0.,0.)*position.x*s*.62+up*position.y*s*2.5;q.x+=sin(t*5.+p+position.y*3.)*.1*s*position.y;gl_Position=projectionMatrix*q;}',
+    fragmentShader: 'varying vec2 v;varying float p;uniform float t;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}float n(vec2 p){vec2 i=floor(p),q=fract(p);q=q*q*(3.-2.*q);return mix(mix(h(i),h(i+vec2(1,0)),q.x),mix(h(i+vec2(0,1)),h(i+1.),q.x),q.y);}void main(){float y=v.y,w=(1.-y)*(.35+.65*smoothstep(0.,.25,y))*.95,e=n(vec2(v.x*2.4+p,y*2.6-t*2.6+p*3.));float a=smoothstep(0.,.5,w-abs(v.x)+(e-.5)*.75*y);if(a<.03)discard;vec3 c=mix(vec3(.85,.13,.02),vec3(1.,.78,.32),a*a*(1.-y*.6));gl_FragColor=vec4(c*a*.8,1.);}' })); flames4.frustumCulled = false; flames4.renderOrder = 7; flames4.visible = false; scene.add(flames4);
+  const spark = (x, y, z, v, life, size, goal) => { const b = bits[bitN = (bitN + 1) % bits.length]; Object.assign(b, { x, y, z, v, t: life, T: life, k: size, goal, a: [x, y, z] }); b.s.visible = true; };
+  function hide(b) { b.on = 0; b.l.y = -99; for (const s of [b.core, b.fire, b.glow, ...b.tail]) s.visible = false; b.at.length = 0; }
+  function show(b, k, T) { // k: how big, 0 to 1
+    const [x, y, z] = b.p, f = 1 + .14 * Math.sin(T * 31 + b.n) + .08 * Math.sin(T * 47); b.at.unshift([x, y, z]); if (b.at.length > TAIL * 2) b.at.length = TAIL * 2; b.core.position.set(x, y, z); b.core.scale.setScalar(.5 * k * f); b.fire.position.set(x, y, z); b.fire.scale.setScalar(1.05 * k * f); b.glow.position.set(x, y, z); b.glow.scale.setScalar(3.6 * k * f); for (const s of [b.core, b.fire, b.glow]) s.visible = true;
+    b.tail.forEach((s, i) => { const q = b.at[Math.min(b.at.length - 1, i * 2 + 1)]; s.visible = b.on === 2 && b.at.length > i * 2 + 1; s.position.set(q[0], q[1] + i * .03, q[2]); s.scale.setScalar(.95 * k * (1 - i / TAIL) + .08); s.material.opacity = .7 * (1 - i / TAIL); }); Object.assign(b.l, { x, y, z, g: k * .95 * f });
+  }
+  // Where it comes down: beside you, on the thrower's side or across from it, where you can see it if that is possible. Never closer than 1.7 m.
+  function aside(S, w) {
+    const p = S.G.position, to = Math.atan2(p.x - w.x, p.z - w.z), ahead = P.yaw + Math.PI; let best = null, top = -9; for (let i = 0; i < 14; i++) { const a = to + R(-1.65, 1.65), r = R(1.75, 2.7), x = Math.sin(a) * r, z = Math.cos(a) * r, y = w.y + .5; if (inBox(w.x + x, y, w.z + z, .25) || inBox(w.x + x * .5, y, w.z + z * .5, .05)) continue; const v = (w.mate ? 0 : Math.cos(a - ahead) * 1.2) + Math.random(); if (v > top) { top = v; best = [x, z]; } } return best || [Math.sin(to) * 2, Math.cos(to) * 2];
+  }
+  const ground = (x, z, w) => { const g = groundH(x, z), f = C.floor(x, z, w.y + .3), y = f > g && f < w.y + 1.2 ? f : g; return w.y - y > 3.5 ? w.y - .4 : y; }; // high in the air it bursts beside you
+
+  let n = 0, wait = 2, look = 0, pairs = [], cast = null, last = null, volley = 5, hitAt = -99, now = 0, told = false; const palm = new THREE.Vector3();
+  function land(b, w) {
+    const [x, y, z] = b.p, air = y - groundH(x, z) > 2.5; hide(b); Object.assign(b.l, { x, y: y + .7, z }); b.after = 1; hitAt = now; const far = Math.hypot(x - P.x, z - P.z); sound('hit', { g: .8 * clamp(1.05 - far / 45), room: .5, x, z, rate: R(.85, 1.12) }); const q = snd.ctx && snd.ctx(); if (q && far < 40) { const t = q.A.currentTime, s = q.A.createBufferSource(), f = q.A.createBiquadFilter(), e = q.A.createGain(); s.buffer = q.nb; f.type = 'lowpass'; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(70, t + .5); e.gain.setValueAtTime(.55 * (1 - far / 40), t); e.gain.exponentialRampToValueAtTime(.001, t + .6); s.connect(f).connect(e).connect(q.dry); s.start(t, Math.random()); s.stop(t + .65); }
+    for (let i = 0; i < 15; i++) { const a = Math.random() * 6.283, u = R(1, 3.6); spark(x, y + .15, z, [Math.sin(a) * u, R(1.6, 5), Math.cos(a) * u], R(.5, 1.1), R(.1, .24)); }
+    if (!air) { const s = spots[spotN = (spotN + 1) % spots.length]; s.t = 0; s.m.position.set(x, y + .06, z); s.f = Array.from({ length: FL }, (_, i) => { const a = i * 1.05 + R(0, .6), r = i ? R(.25, .75) : 0; return [x + Math.sin(a) * r, y, z + Math.cos(a) * r, i ? R(.14, .3) : .42]; }); }
+    if (w && Math.hypot(w.x - x, w.z - z) < 4) for (let i = 0; i < 6; i++) spark(x, y + .2, z, null, R(.26, .42), R(.09, .17), { w: b.mate, dx: R(-.3, .3), dz: R(-.3, .3), y: R(.5, 1.25), first: !i, b }); // these reach you
+  }
+  function step(dt, T, play) {
+    now += dt; load(); const who = people(), ready = on() && play;
+    if ((look -= dt) < 0) { look = .3; pairs = []; if (ready) for (const w of who) for (const S of folk) if (S.throws && sees(S, w)) pairs.push([S, w.mate]); if (!pairs.length) wait = Math.max(wait, 1.4); }
+    if (ready && !cast && pairs.length && (wait -= dt) < 0) {
+      let c = pairs.filter(q => q[0] !== last); if (!c.length) c = pairs; const front = c.filter(([S, m]) => !m && Math.cos(Math.atan2(S.G.position.x - P.x, S.G.position.z - P.z) - P.yaw - Math.PI) > .5); if (front.length && Math.random() < .7) c = front; const [S, mate] = pick(c), b = balls.find(q => !q.on);
+      if (b) { n++; Object.assign(b, { on: 1, n, mate, t: 0, at: [] }); cast = last = S; S.cast = { t: 0, b, mate, k: 0 }; const p = S.G.position, d = Math.hypot(p.x - P.x, p.z - P.z); sound('throw' + (n % 4 + 1), { g: .75 * clamp(1.15 - d / 55, .1), room: 1.1, x: p.x, z: p.z, top: 5200, rate: R(.92, 1.1) }); if (!told && !mate) { told = true; C.tip('pelt', 'The witches have seen you. Get out of their sight.'); }
+        if (--volley < 0) { volley = 4 + (Math.random() * 3 | 0); wait = R(6.5, 9); } else wait = R(2, 3.6); }
+    }
+    for (const S of folk) { // the throw: the free arm goes up and back with the fire in its hand, then forward
+      const c = S.cast; if (!c) { if (S.swing > .01) { S.swing *= Math.exp(-dt * 5); if (S.home !== undefined) S.G.rotation.y = S.home + S.toward * S.swing; } continue; } c.t += dt; const w = who.find(q => q.mate === c.mate), p = S.G.position, up = smooth(clamp(c.t / .65)), go = smooth(clamp((c.t - .85) / .2)), down = smooth(clamp((c.t - 1.25) / .6)), k = up * (1 - down);
+      if (w && !S.broom) { const base = S.home !== undefined ? S.home : S.G.rotation.y; S.toward = wrap(Math.atan2(w.x - p.x, w.z - p.z) - base); S.swing = up; S.G.rotation.y = base + S.toward * (S.home !== undefined ? up : k); }
+      if (S.G.visible) { const a = S.arms[1].up.rotation.x; S.arm(1, lerp(a, lerp(-3.0, -1.05, go), k), lerp(.12, .25, k), lerp(.3, lerp(.95, .1, go), k)); if (!S.broom) { S.o.chest.rotation.x += k * lerp(-.22, .3, go); S.o.chest.rotation.y += k * lerp(.35, -.3, go); } S.sync(); S.G.updateMatrixWorld(true); S.palm(1, palm); } else palm.set(p.x, p.y + S.G.scale.y * 2, p.z);
+      const b = c.b; if (b && b.on === 1) { b.p = [palm.x, palm.y + .1, palm.z]; show(b, .15 + 1.1 * up, T); if (c.t > .98) { if (!ready || !w || !sees(S, w)) hide(b); else { const d = Math.hypot(p.x - w.x, p.y - w.y, p.z - w.z); [b.ox, b.oz] = aside(S, w); Object.assign(b, { on: 2, t: 0, a: [...b.p], dur: .75 + d / 32, h: 1.5 + d * .1, x: w.x + b.ox, z: w.z + b.oz }); b.y = ground(b.x, b.z, w); b.at.length = 0; rush(b); } c.b = null; } }
+      if (c.t > 1.9) { S.cast = null; if (cast === S) cast = null; }
+    }
+    for (const b of balls) { if (b.on !== 2) continue; const w = who.find(q => q.mate === b.mate); if (w && Math.hypot(w.x + b.ox - b.x, w.z + b.oz - b.z) < 6) { b.x = w.x + b.ox; b.z = w.z + b.oz; b.y = ground(b.x, b.z, w); } b.t += dt / b.dur; const t = Math.min(1, b.t); b.p = [lerp(b.a[0], b.x, t), lerp(b.a[1], b.y + .1, t) + 4 * b.h * t * (1 - t), lerp(b.a[2], b.z, t)]; show(b, 1.25, T); if (b.t >= 1) land(b, w); }
+    for (const b of bits) { if (b.t <= 0) continue; b.t -= dt; const k = clamp(b.t / b.T); if (b.goal) { const g = b.goal, w = who.find(q => q.mate === g.w); if (!w) { b.t = 0; b.s.visible = false; continue; } const t = 1 - k; b.s.position.set(lerp(b.a[0], w.x + g.dx, t), lerp(b.a[1], w.y + g.y, t) + Math.sin(t * 3.14) * .35, lerp(b.a[2], w.z + g.dz, t)); b.s.scale.setScalar(b.k); if (b.t <= 0) { b.s.visible = false; if (g.first) { scream(g.b, w); if (!g.w) C.red(.6); } } continue; }
+      b.v[1] -= 9 * dt; b.x += b.v[0] * dt; b.y += b.v[1] * dt; b.z += b.v[2] * dt; const f = groundH(b.x, b.z) + .04; if (b.y < f && b.v[1] < 0) { b.y = f; b.v = [b.v[0] * .5, -b.v[1] * .35, b.v[2] * .5]; } b.s.position.set(b.x, b.y, b.z); b.s.scale.setScalar(b.k * (.3 + .7 * k)); if (b.t <= 0) b.s.visible = false; }
+    uT.value = T; let any = false; spots.forEach((s, j) => { if (s.t > 14) return; s.t += dt; any = any || s.t < 3; s.m.visible = s.t < 14; s.m.material.opacity = .75 * clamp((14 - s.t) / 4); s.f.forEach((f, i) => { fo.setXYZW(j * FL + i, f[0], f[1], f[2], f[3] * clamp((3 - s.t) / (1.4 + (i % 3) * .5)) * (1 + 1.6 * Math.exp(-s.t * 7))); }); }); flames4.visible = any; if (any) fo.needsUpdate = true;
+    for (const b of balls) if (!b.on && b.l.y > -99) { b.l.g = 1.5 * (b.after -= dt * 1.6); if (b.after <= 0) b.l.y = -99; } // the ground stays lit for a moment
+  }
+  return { step, throwing: () => on() && (!!cast || pairs.length > 0), sinceHit: () => now - hitAt, seenBy: () => pairs.length, balls, count: () => n };
+}

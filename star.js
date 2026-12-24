@@ -29,13 +29,13 @@ function makeStar(C) {
   let cine = null; const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), pa = new THREE.Vector3(), OVER = new THREE.Vector3(HEART[0], 57, HEART[1] + 27), me = makeHero(C.kind()); scene.add(me.G); me.G.visible = false; me.G.traverse(o => { o.frustumCulled = false; }); qb.setFromEuler(new THREE.Euler(-1.13, 0, 0, 'YXZ'));
   function light(i, quiet, who) {
     if (lit[i]) return; lit[i] = 1; const all = count() === 5; if (quiet) { burn.value[i] = 1; lamps[i].forEach(l => { l.y = l.h; }); return; }
-    snd.ignite(); if (!who || all) { cine = { t: 0, i, all }; document.body.classList.add('cine'); } C.toast(all ? 'The star is whole.' : who ? `${who} lit a fire.` : ['One line burns. Four are dark.', 'Two lines burn.', 'Three lines burn. Something on the hills has moved.', 'Four lines burn. One is missing.'][count() - 1]); storm.next = Math.min(storm.next, cine ? 4.6 : 1); if (count() >= 2) setTimeout(() => snd.scream(.8), 5200);
+    if (all) tune.whole(); snd.ignite(); if (!who || all) { cine = { t: 0, i, all }; document.body.classList.add('cine'); } C.toast(all ? 'The star is whole.' : who ? `${who} lit a fire.` : ['One line burns. Four are dark.', 'Two lines burn.', 'Three lines burn. Something on the hills has moved.', 'Four lines burn. One is missing.'][count() - 1]); storm.next = Math.min(storm.next, cine ? 4.6 : 1); if (count() >= 2) setTimeout(() => snd.scream(.8), 5200);
   }
   // From high up the eight nearest lamps are not enough, so the burning lines get one wide light each.
   const wide = LINES4.map(([[ax, az], [bx, bz]]) => { const x = (ax + bx) / 2, z = (az + bz) / 2; return { x, y: -99, z, h: groundH(x, z) + 5, r: 27, c: [1.35, .42, .12], g: .8, d: 0 }; });
   const lights = near => { if (!cine || (cine.k || 0) < .5) return near; wide.forEach((q, i) => { q.y = burn.value[i] > .4 ? q.h : -99; q.g = .8 * clamp(burn.value[i]); }); return [...wide, ...near]; };
   function camera(dt) {
-    if (!cine) return false; const c = cine; c.t += dt; const hold = c.all ? 9.4 : 5, end = hold + 1.5, e = k => k * k * (3 - 2 * k), k = C.calm ? (c.t > .3 && c.t < hold + 1 ? 1 : 0) : e(clamp(c.t / 1.5)) * (1 - e(clamp((c.t - hold) / 1.4))); if (c.all && !c.sung && c.t > 1.4) { c.sung = true; snd.dies(); }
+    if (!cine) return false; const c = cine; c.t += dt; const hold = c.all ? 9.4 : 5, end = hold + 1.5, e = k => k * k * (3 - 2 * k), k = C.calm ? (c.t > .3 && c.t < hold + 1 ? 1 : 0) : e(clamp(c.t / 1.5)) * (1 - e(clamp((c.t - hold) / 1.4))); if (c.all && !c.sung && c.t > 1.4) { c.sung = true; if (!tune.has()) snd.dies(); }
     pa.copy(cam.position); qa.copy(cam.quaternion); cam.position.lerpVectors(pa, OVER, k); cam.position.y += Math.sin(k * 3.14) * 5; cam.quaternion.slerpQuaternions(qa, qb, k); U.uFar.value = lerp(U.uFar.value, 300, k); U.uAmb.value.addScalar(.10 * k); c.k = k; if (c.t > end) { cine = null; document.body.classList.remove('cine'); } return true;
   }
 
@@ -82,6 +82,10 @@ function makeStar(C) {
     gy += ((-22 + n * 5.6 + (cine && cine.all ? 6 : 0)) - gy) * (1 - Math.exp(-dt * .35)); gop += (Math.max(.35 + n * .13, flash() * 1.1) - gop) * (1 - Math.exp(-dt * (flash() > gop ? 30 : 4))); giant.position.y = gy; GM.opacity = clamp(gop); giant.eyes.forEach(e => { e.visible = n >= 3; e.material.opacity = (n >= 5 ? 1 : .3 + .12 * Math.sin(T * .7)) * (Math.sin(T * .37) > .985 ? 0 : 1); }); giant.hands.forEach((h, i) => { h.position.y = 22 + n * 2 + Math.sin(T * .3 + i * 2) * 1.4; h.rotation.z = Math.sin(T * .22 + i) * .07; });
     if (play && (cackle -= dt) < 0) { cackle = 40 + Math.random() * 45 - n * 4; if (C.inside() < .4) snd.cackle(.35); }
   }
+
+  // Once the whole star burns, those who see you throw fire (fireballs.js).
+  for (const S of [...bearers, ...ring, ...riders]) S.throws = true;
+  const whole = () => count() === 5 && !cine && burn.value.every(v => v >= 1), pelt = makeFireballs(C, folk, whole), tune = makeFireMusic(C, count, () => pelt.sinceHit() < .9); // the fires' own music (fire-music.js)
 
   /* ---------- the mirrors ---------- */
   const G = GLASS, STEP8 = Math.PI / 4, floorY = G.y; let pulls = 0, ang = -3 * STEP8, lever = 0, open = 0, wasFront = true; const aligned = () => pulls % 8 === 3 && Math.abs(ang - (pulls - 3) * STEP8) < .02;
@@ -167,14 +171,14 @@ function makeStar(C) {
   const uses = TIPS.map(([x, z], i) => ({ x, y: groundH(x, z) + 1.2, z, r: 2.6, on: () => !lit[i], verb: () => C.ember() ? 'Light the fire with your hands' : 'Light the fire (1 match)', act() { if (!C.ember()) { if (C.inv.match < 1) { C.toast('You need a match. Old urns keep them.'); return; } C.inv.match--; } C.emit('f' + i); } }));
   uses.push({ x: LEVER.x - .7, y: LEVER.y, z: LEVER.z, r: 2.4, on: () => !turning && lever <= 0, verb: () => 'Pull the lever', act() { C.emit('m' + (pulls + 1)); } });
   return {
-    uses, solid, fence, camera, lights, reflect, cine: () => !!cine, whole: () => count() === 5 && !cine && burn.value.every(v => v >= 1), lit, pulls: () => pulls, aligned, flash, skip() { if (cine) cine.t = 99; },
+    uses, solid, fence, camera, lights, reflect, cine: () => !!cine, whole, pelt, tune, lit, pulls: () => pulls, aligned, flash, skip() { if (cine) cine.t = 99; },
     event(id, quiet, who) { const n = +String(id).slice(1); if (id[0] === 'f' && n >= 0 && n < 5) light(n, quiet, who); else if (id[0] === 'm' && n > 0 && n < 9999) pull(n, quiet, who); },
     dress() { const k = C.kind(); if (me.kind === k) return; scene.remove(me.G); Object.assign(me, makeHero(k)); scene.add(me.G); me.G.visible = false; },
     // Lightning and firelight on the whole sky. Runs after the game has set its colours.
     sky(skyU) { const f = storm.f * (1 - C.inside()), b = burn.value.reduce((a, v) => a + clamp(v), 0) / 5, add = (u, r, g, c, k) => { u.value.x += r * k; u.value.y += g * k; u.value.z += c * k; }; add(U.uAmb, .42, .5, .75, f); add(U.uFogOut, .13, .17, .28, f); add(skyU.uTop, .10, .13, .24, f); add(U.uAmb, .06, .07, .10, 1 - C.inside()); add(U.uFogOut, .014, .02, .038, 1 - C.inside()); add(skyU.uTop, .004, .007, .016, 1 - C.inside()); add(U.uAmb, .24, .11, .045, b); add(U.uFogOut, .05, .02, .006, b); add(skyU.uTop, .016, .005, .002, b); { const w = b * (1 - f), g = 1 + 5 * f; skyU.uBand.value.set(lerp(.030, .155, w) * g, lerp(.044, .052, w) * g, lerp(.082, .030, w) * g); } U.uFar.value *= 1 + f * .8; },
     step(dt, T, play) {
       uT.value = T; for (let i = 0; i < N; i++) if (lit[i] && burn.value[i] < 1) { if (!(cine && cine.i === i && cine.t < 1.1)) { const was = burn.value[i]; burn.value[i] = Math.min(1, was + dt / 2.7); if (!was) snd.whoosh(); } lamps[i].forEach(l => { l.y = burn.value[i] > l.t - .001 && burn.value[i] > 0 ? l.h : -99; }); if (burn.value[i] >= 1) C.save(); }
-      stormStep(dt, play); hills(dt, T, play); mirrors(dt, T); const s = mine(dt); if (cine || (P.z < -10 && P.x < -8 && P.y < 4)) { me.G.position.set(P.x, P.y, P.z); me.G.rotation.y = P.yaw + Math.PI; if (me.long) me.long(C.touch()); me.pose(dt, T, s); } me.G.visible = !!cine && (cine.k || 0) > .12; room.step(dt, play && !cine); wrong(dt, T); inGlass(dt, T, play); pot(dt, T); theatre(dt, T, play);
+      stormStep(dt, play); hills(dt, T, play); pelt.step(dt, T, play); tune.step(play); mirrors(dt, T); const s = mine(dt); if (cine || (P.z < -10 && P.x < -8 && P.y < 4)) { me.G.position.set(P.x, P.y, P.z); me.G.rotation.y = P.yaw + Math.PI; if (me.long) me.long(C.touch()); me.pose(dt, T, s); } me.G.visible = !!cine && (cine.k || 0) > .12; room.step(dt, play && !cine); wrong(dt, T); inGlass(dt, T, play); pot(dt, T); theatre(dt, T, play);
       if (count() && C.inside() < .5) { let d = 99; LINES4.forEach(([p, q], i) => { if (burn.value[i] >= 1) d = Math.min(d, segD(P.x, P.z, p[0], p[1], q[0], q[1])); }); snd.fire(clamp(1 - d / 13)); if (d < .5 && P.y < groundH(P.x, P.z) + .5 && play) C.tip('line', 'The fire lets you through. Goblins will not cross it.', 0); } else snd.fire(0);
     }
   };

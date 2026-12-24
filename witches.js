@@ -115,6 +115,8 @@ const WITCH = (() => {
     const PALM = ['loR', 'loL'].map((b, i) => new THREE.Vector3((i ? 1 : -1) * Math.abs(J.hand[0]) - J[b][0], J.hand[1] - J[b][1], J.hand[2] - J[b][2])), PV = new THREE.Vector3();
     // The place between the two hands, where a candle is held. Call after settle.
     S.between = v => { o.loL.updateWorldMatrix(true, false); return v.copy(PALM[0]).applyMatrix4(o.loR.matrixWorld).add(PV.copy(PALM[1]).applyMatrix4(o.loL.matrixWorld)).multiplyScalar(.5); };
+    // The palm of one hand (0 right, 1 left), in the world.
+    S.palm = (i, v) => v.copy(PALM[i]).applyMatrix4((i ? o.loL : o.loR).matrixWorld);
     // a: 0 hangs, 1 lifted straight up, both arms or one
     S.arm = (i, x, z, bend, k = 1) => { S.bend(i ? o.upL : o.upR, x, 0, (i ? 1 : -1) * z, k); S.bend(i ? o.loL : o.loR, -bend, 0, 0, k); };
     S.ride = (T, k) => { o.hip.rotation.set(.12, 0, 0); o.hip.position.y = J.hip[1]; o.chest.rotation.set(.42 + Math.sin(T * 1.3 + k) * .04, 0, 0); o.head.rotation.set(-.42, Math.sin(T * .5 + k) * .25, 0); for (const [u, l, s] of [[o.ulR, o.llR, -1], [o.ulL, o.llL, 1]]) { u.rotation.set(-1.02, 0, s * .16); l.rotation.set(1.45 + Math.sin(T * 1.7 + s + k) * .07, 0, 0); } S.arm(0, -1.02, -.16, .22); S.arm(1, -1.18, -.16, .16); o.x.rotation.x = -.9 + Math.sin(T * 6 + k) * .12; S.sync(); };
