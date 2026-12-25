@@ -73,7 +73,7 @@ function makeSix(C) {
     S.ready = () => !!buf; return S;
   })();
   let sayT = 0, sayP = 0; const box = $('choir');
-  function say(a, b, sec, pri) { if (!box || sayT > .5 && pri < sayP) return; box.querySelector('b').textContent = a; box.querySelector('i').textContent = b || ''; box.classList.add('on'); sayT = sec; sayP = pri; }
+  function say(a, b, sec, pri) { if (!box || sayT > .5 && pri < sayP) return; SUBS.show(box, a, { means: b || '', said: !b }); sayT = sec; sayP = pri; }
   let hymn = 99; const HYMN = [[0, 2.1], [1.95, 2.5], [4.35, 2.4]];
   function verdict() { hymn = 0; SND.stop(); alive().forEach(f => { f.talk = 5.6; f.speak = 7 + f.i * 1.1; SND.voice(f, 'verdict', f.i, 1, [1, .94, 1.05][f.i]); }); }
   function chant(dt) { if (hymn > 9) return; const was = hymn; hymn += dt; HYMN.forEach(([at, sec], k) => { if (was <= at && hymn > at) say(...SAY6[1][k], sec, 3); }); if (hymn > 7) hymn = 99; }
@@ -160,7 +160,7 @@ function makeSix(C) {
   function hud(dt) { const on = st === 'circle' || st === 'open' || st === 'come' || life < R.life; lb.hidden = !on; lf.style.transform = `scaleX(${life / R.life})`; ln.textContent = Math.ceil(life); lb.classList.toggle('low', life < 30);
     F.forEach((f, i) => { const { d, b } = bars3[i], v = f.on && (st === 'circle' || st === 'open') && !cine; if (v) { f.S.o.head.getWorldPosition(v1); v1.y += 1.05; v1.project(cam); } const see = v && v1.z < 1 && Math.abs(v1.x) < 1.05 && Math.abs(v1.y) < 1.4; d.hidden = !see; if (see) { d.style.transform = `translate(${((v1.x + 1) / 2 * innerWidth).toFixed(1)}px,${Math.max(14, (1 - v1.y) / 2 * innerHeight).toFixed(1)}px)`; b.style.transform = `scaleX(${f.hp / R.hits})`; d.className = 'foe' + (f.shut ? '' : ' open'); } }); }
   function step(dt, play) {
-    T += dt; an = 0; SND.start(); tremble = Math.max(0, tremble - dt * 1.5); if (sayT > 0 && (sayT -= dt) <= 0) box.classList.remove('on');
+    T += dt; an = 0; SND.start(); tremble = Math.max(0, tremble - dt * 1.5); if (sayT > 0 && (sayT -= dt) <= 0) SUBS.hide(box);
     if (cine && play) { cine.t += dt; if (cine.kind === 'faint') { const s = cine.t; if (!cine.done && s > DARK + .5) { cine.done = 1; blackout(); } } }
     { const g = gy.shut ? 0 : 4.3; if (gy.shut) { gy.v += 20 * dt; grate.position.y = Math.max(0, grate.position.y - gy.v * dt); if (grate.position.y <= 0 && gy.v > 0 && !gy.hit) { gy.hit = 1; SND.thud(.8, 90); } } else { gy.hit = 0; grate.position.y = Math.min(g, grate.position.y + dt * 2.2); } }
     if (play) t += dt; const L = alive(), hall = P.z < -16.5 && Math.abs(P.x) < 19 && P.y < 3 && ev.has('h6cold');

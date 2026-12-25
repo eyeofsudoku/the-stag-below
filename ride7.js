@@ -19,11 +19,11 @@ const RIDE7 = (() => {
 #ride7 dd{margin:0;color:#cfd2c0}
 #ride7 summary{cursor:pointer;padding:8px 0;color:#c4cab4}
 #ride7 input[type=range]{width:100%;max-width:300px;height:32px;accent-color:var(--moss)}
-#ride7 #r7-sub{position:fixed;left:0;right:0;bottom:9%;padding:0 18px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;text-shadow:0 2px 0 #000,0 0 14px #000}
+#ride7 #r7-sub{position:fixed;left:0;right:0;bottom:9%;padding:0 14px;text-align:center;opacity:0;pointer-events:none}#ride7 #r7-sub span{display:table;margin:0 auto;padding:1px 13px 2px;background:#070b0fc4}
 #ride7 #r7-sub.on{opacity:1}
-#ride7 #r7-la{font:400 clamp(24px,3.4vw,38px)/1.25 Metamorphous,Georgia,serif}
-#ride7 #r7-sub.loud #r7-la{color:#ffdfa8}
-#ride7 #r7-en{font-size:clamp(17px,1.8vw,21px);font-style:italic;color:#cfd2c0;min-height:1.5em}
+#ride7 #r7-la{font:400 clamp(19px,2.2vw,27px)/1.4 Metamorphous,Georgia,serif;color:#f8f4e8}
+#ride7 #r7-sub.said #r7-la{font:500 clamp(20px,2.4vw,29px)/1.32 "Alegreya Sans",system-ui,sans-serif}
+#ride7 #r7-en{margin-top:4px;font:500 clamp(17px,1.8vw,21px)/1.3 "Alegreya Sans",system-ui,sans-serif;color:#dfe2cf;min-height:1.3em}
 #ride7 #r7-tip{position:fixed;left:0;right:0;top:12%;text-align:center;padding:0 16px;font:400 clamp(20px,2.8vw,28px)/1.25 Metamorphous,Georgia,serif;text-shadow:0 2px 0 #000,0 0 14px #000;opacity:0;transition:opacity .8s;pointer-events:none}
 #ride7 #r7-tip.on{opacity:1}
 #ride7 #r7-hint{position:fixed;left:50%;bottom:27%;transform:translateX(-50%);padding:5px 14px 5px 8px;background:#0d140fd9;border:1px solid #6d7b66;white-space:nowrap;pointer-events:none}
@@ -910,7 +910,7 @@ const INLET = (() => { const m = new THREE.ShaderMaterial({ transparent: true, d
   vec3 c=vec3(.004,.005,.007)+mix(uFog*.55,uTop,smoothstep(.0,.35,R.y))*f*.8+uMoon*vec3(.62,.70,.80)*(pow(g,900.)*1.2+pow(g,60.)*.10)*(.25+.75*f); float edge=${SHORE.toFixed(1)}+sin(p.x*.9)*.35+sin(p.x*2.3+1.)*.16+sin(uTime*.8+p.x*.5)*.05; gl_FragColor=vec4(mix(c,uFog,smoothstep(30.,110.,d)*.8),smoothstep(0.,.9,p.y-edge)*.97); }` }), q = new THREE.Mesh(new THREE.PlaneGeometry(150, 120), m); q.rotation.x = -Math.PI / 2; q.position.set(0, .08, 60 + SHORE - 1); q.renderOrder = 1; q.visible = false; scene.add(q); return q; })();
 const P = { x: 0, z: 15, y: 1.62, yaw: 0, pitch: 0, bob: 0 }, keys = {}; let told = false, cph = 0, slip = 0, mode = 'menu', T = 0, C = 0, paused = true, amb = 0, mount = 0, off = 0, done = 0, last = 0, fade = 1, hoofN = -1, sub = null, flashK = 0, flashN = 0, shake = 0, flownCrow = 0, thunder = -1, said = '', V = 0, camS = null, fovS = 66, touch = null, ended = false, landed = {};
 const say = (t, s = 4) => { $('tip').textContent = t; $('tip').classList.add('on'); clearTimeout(say.h); say.h = setTimeout(() => $('tip').classList.remove('on'), s * 1000); }, hint = t => { $('hint').hidden = !t; if (t && $('hint').textContent !== t) $('hint').textContent = t; };
-function subs(t) { const q = SND.running() ? M.subtitles.find(s => t >= s.start - .05 && t < s.end + .02) : null; if (q === sub) return; sub = q; const e = $('sub'); e.classList.toggle('on', !!q); if (q) { e.classList.toggle('loud', /!/.test(q.latin)); $('la').textContent = q.latin; $('en').textContent = q.english || ''; } }
+function subs(t) { const q = SND.running() ? M.subtitles.find(s => t >= s.start - .05 && t < s.end + .02) : null; if (q === sub) return; sub = q; const e = $('sub'); e.classList.toggle('on', !!q); if (q) { e.classList.toggle('said', /^No\b/.test(q.latin)); SUBS.write($('la'), q.latin); SUBS.write($('en'), q.english || ''); } }
 const setTwo = v => { two = v; R[me].G.visible = true; R[1 - me].G.visible = v; R[1 - me].w.G.visible = v && mode !== 'walk' && mode !== 'menu'; for (const r of R) { r.x = v ? (r.i ? 2 : -2) : 0; r.stone.position.set(r.x, 0, GATE - 9); r.stone.visible = r.G.visible; } document.querySelectorAll('#ride7 [data-two]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.two === '1') === v)); };
 const setHero = i => { me = view = i; [].forEach(b => b.setAttribute('aria-pressed', +b.dataset.hero === i)); setTwo(two); };
 function reset() { told = false; SND.stop(); mode = 'walk'; C = 0; amb = mount = off = done = 0; ended = false; hoofN = -1; flashK = 0; shake = 0; fade = 1; landed = {}; said = ''; slip = 0; hint(''); for (const r of R) r.sway = r.look = r.feel = 0; Object.assign(P, { x: 0, z: 15, y: 1.62, yaw: 0, pitch: 0 }); gate.set(0); for (const r of R) Object.assign(r, { z: GATE - 9, vx: 0, turn: 0, on: 0, hurt: 0, lag: 0, leap: -1, jt: -1, cool: 0, surge: 0, air: 0, want: 0 }); THINGS.all.forEach(t => { t.hit = {}; }); camS = null; setTwo(two); R[me].w.G.visible = false; TREES.step(P.z, true); EDGE.step(P.z, true); $('end').hidden = true; }

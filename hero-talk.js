@@ -17,7 +17,7 @@ function makeHeroTalk(C) {
     if (far) { const a = m ? m.x - P.x : 0, b = m ? m.z - P.z : 0, d = m ? Math.hypot(a, b) : 30; g.gain.value = Math.max(.34, 1 / (1 + d / 26)) * loud; w.gain.value = .3 + Math.min(.5, d / 90); lp.frequency.value = Math.max(2600, 12000 - d * 140); if (p.pan && d > .5) p.pan.value = (a * Math.cos(P.yaw) - b * Math.sin(P.yaw)) / d * .75 * Math.min(1, d / 3); }
     s.buffer = from; s.connect(lp).connect(g).connect(p); p.connect(c.dry); p.connect(w).connect(c.wet); s.start(A.currentTime + .02, at, len); snd.hushTune(len + 3); return len;
   }
-  const words = t => { if (t) line.textContent = t; line.classList.toggle('on', !!t); };
+  const words = (t, who) => t ? SUBS.show(line, t, { who }) : SUBS.hide(line);
   const start = (k, hero, far) => { calm = Math.max(calm, 25); if (!now) now = { k, hero, far, i: 0, t: 0, end: 0 }; };
   /* ---------- small things, each at most once in a level and never close together ---------- */
   // Alone the heroes talk to themselves (p10), with two they shout to each other (p11, p12). What happens -> what is said, and in which levels when alone.
@@ -47,7 +47,7 @@ function makeHeroTalk(C) {
       if ((now.t += dt) < now.end) return; const n = SAY_AT[now.k][now.hero].length;
       if (now.rest) { now.rest = 0; words(null); if (!film && now.i < n) { now.end = now.t + (SAY_GAP[now.k][now.i - 1] || .5); return; } }
       if (now.i >= n) { now = null; return; } if (film) { if (at < film[now.i]) return; if (at > film[now.i] + 1) { now.i++; return; } }
-      const len = piece(now.k, now.hero, now.i, now.far) || 1.5; words((C.mate() ? C.name(now.hero) + ': ' : '') + (TALE.hero[now.k][now.hero] || TALE.hero[now.k])[now.i]); now.i++; now.rest = 1; now.end = now.t + len + .15;
+      const len = piece(now.k, now.hero, now.i, now.far) || 1.5; words((TALE.hero[now.k][now.hero] || TALE.hero[now.k])[now.i], C.mate() ? C.name(now.hero) : ''); now.i++; now.rest = 1; now.end = now.t + len + .15;
     }
   };
 }

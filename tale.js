@@ -44,7 +44,7 @@ function makeTale(C) {
     nextCall -= dt; calm = C.quiet() && (!it || kept.has(L) || Math.hypot(P.x - it[0], P.z - it[2]) > 36) ? calm + dt : 0; if (nextCall > 0 || calm < 4) return; const k = 'final' + L, first = !seen.has(k), said = [1, 2, 3, 4, 5].filter(n => n <= L && n !== lastCall), n = first ? L : said[Math.random() * said.length | 0] || 1; if (first ? !CALL_AT || Math.hypot(P.x - CALL_AT[0], P.z - CALL_AT[1]) > (L === 5 ? 13 : 8) : false) return;
     if (!snd.call(P.yaw + Math.PI + (Math.random() < .5 ? -1 : 1) * (.5 + Math.random() * .7), first ? 1 : .55 + Math.random() * .3, n)) { nextCall = 5; return; } lastCall = n; nextCall = 540 + Math.random() * 420; humT = Math.max(humT, 25); if (first) { seen.add(k); save(); if (L === 1) C.answer('p1', 7.6); } // the hero answers her
   }
-  function whisper(w = TALE.whisper[L], g) { if (w !== TALE.whisper[L] || !snd.said(L)) snd.whisper(w[1], g); line.textContent = w[0]; line.classList.add('on'); setTimeout(() => line.classList.remove('on'), 4200); }
+  function whisper(w = TALE.whisper[L], g) { if (w !== TALE.whisper[L] || !snd.said(L)) snd.whisper(w[1], g); SUBS.show(line, w[0]); setTimeout(() => SUBS.hide(line), 4200); }
   return {
     speak: whisper, sheet, uses, kept, took: () => took, restart, pages, page, ending, state, max: () => max, name: n => NAMES[n], seen: k => seen.has(k), again: (...k) => { k.forEach(q => seen.delete(q)); save(); }, once: k => { if (seen.has(k)) return false; seen.add(k); save(); return true; },
     event(id, quiet, who) { if (id === 'k') take(quiet, who); },
