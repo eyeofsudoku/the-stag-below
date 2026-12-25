@@ -155,8 +155,9 @@ function makeHall(C) {
   function start() { cine = { t: 0, fov: cam.fov, fl: 0, bl: 0, yaw: Math.atan2(P.x - HX, P.z - HALL2.bars), black: false, out: false }; F.reset(); swarm.reset(); document.body.classList.add('cine'); snd.hushTune(62); sound = audio.play(); if (C.pet) C.pet(true); }
   function finish() { if (!cine) return; cam.fov = cine.fov; cam.updateProjectionMatrix(); cine = null; document.body.classList.remove('cine'); P.pitch = clamp(P.pitch, -.6, .6); if (sound) { sound.stop(); sound = null; } C.save(); }
   function letOut() { seen = true; if (!C.ev.has('hall')) C.emit('hall'); loose = true; SPIDERS.pour(P, HX, HY + .1, HALL2.bars - .5); }
+  const music = makeTakenMusic(C); // from here on another music: taken-music.js
   function step(dt, T, play) {
-    clock = T; near = Math.hypot(P.x - HX, P.z + 46) < 17 && P.y < 4; G.visible = near || !!cine; lampL.g = seen ? .32 : .55; const lc = seen ? [1.1, .26, .09] : [.62, .68, .80]; lampL.c = lc;
+    clock = T; music.step(play, !!cine && cine.t < BACK); near = Math.hypot(P.x - HX, P.z + 46) < 17 && P.y < 4; G.visible = near || !!cine; lampL.g = seen ? .32 : .55; const lc = seen ? [1.1, .26, .09] : [.62, .68, .80]; lampL.c = lc;
     if (near && !seen) { audio.load(); room.load(); }
     if (!cine && play && !seen && near && room.ready && Math.abs(P.x - HX) < 1.5 && P.z < HALL2.bars + 1.75 && !C.busy()) { const f = wrap(P.yaw - Math.atan2(P.x - HX, P.z - (HALL2.bars - 6))); if (Math.abs(f) < .95) start(); }
     if (cine && play) { const c = cine, was = c.t; c.t += dt; if (sound && c.t < 39.5) { const e = sound.t() - c.t; c.t += clamp(e, -dt * .5, .25); } const t = c.t; // the picture follows the sound
@@ -165,6 +166,6 @@ function makeHall(C) {
     if (show) { const el = t > SHOCK ? (t < UP ? 1 : .3 + .6 * l.bl) : 0; F.pose(dt, T, { y: height(t), arch: .9 * ease(t, RISE - .05, RISE + .8) + .1 * ease(t, RISE + .5, ARMS), open: ease(t, ARMS, SHOCK - .1), jolt: el * (C.calm ? .4 : 1), tilt: .30 * ease(t, UP, UP + 9), drift: ease(t, ARMS, SHOCK), jaw: t < SHOCK ? .2 * ease(t, RISE, RISE + .4) : (.72 + .28 * l.bl) * (.86 + .14 * Math.sin(T * 9)) * ease(t, SHOCK, SHOCK + .12) }); }
     spark(t, T); swarm.step(t >= 99 || t >= BACK ? -1 : t - (GONE - 4), dt);
   }
-  return { room, step, camera(dt) { camera(dt); if (F.group.visible && G.visible) F.strands(); }, cine: () => !!cine, skip() { if (!cine || cine.t < 3 || cine.t >= BACK) return; if (sound) { sound.stop(); sound = null; } cine.t = BACK - .5; }, event(id) { if (id === 'hall') loose = true; }, seen: () => seen, load(v) { seen = !!v; }, loose: () => loose, state: () => cine && +cine.t.toFixed(2),
+  return { room, music, step, camera(dt) { camera(dt); if (F.group.visible && G.visible) F.strands(); }, cine: () => !!cine, skip() { if (!cine || cine.t < 3 || cine.t >= BACK) return; if (sound) { sound.stop(); sound = null; } cine.t = BACK - .5; }, event(id) { if (id === 'hall') loose = true; }, seen: () => seen, load(v, n, taken) { seen = !!v; music.load(n, taken); }, loose: () => loose, state: () => cine && +cine.t.toFixed(2),
     at(t) { if (!cine) start(); if (sound) { sound.stop(); sound = null; } cine.t = t; } };
 }
