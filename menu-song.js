@@ -12,7 +12,7 @@ let onTheWay = false; try { onTheWay = !!(sessionStorage.getItem('the-stag-below
 #menu.wait #panel>*:not(h1):not(#wake){display:none}#wake{font-size:21px;color:#cfd2c0;background:none;border:0;padding:0;text-align:left}#menu.wait{cursor:pointer}
 @media(max-width:900px){#sung{left:0;bottom:0;padding:26px 14px 12px;background:linear-gradient(#0a100c00,#0a100cf2 45%)}}`; document.head.append(css);
   const box = document.createElement('div'), la = document.createElement('b'), en = document.createElement('i'); box.id = 'sung'; box.setAttribute('aria-hidden', 'true'); box.append(la, en); document.body.append(box);
-  const wake = document.createElement('button'); wake.id = 'wake'; wake.textContent = 'Click, or press any key'; if (!onTheWay) { $('title').after(wake); menu.classList.add('wait'); }
+  const wake = document.createElement('button'); wake.id = 'wake'; wake.textContent = document.documentElement.classList.contains('thumb') ? 'Tap to begin' : 'Click, or press any key'; if (!onTheWay) { $('title').after(wake); menu.classList.add('wait'); }
   const AC = window.AudioContext || window.webkitAudioContext, file = fetch('menu-song.mp3' + FRESH).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
   let A = null, out = null, t0 = 0, over = false, now = null;
   window.MENU_SONG = { caw: n => { round = n; caw(); }, time: () => A && t0 && !over ? Math.max(0, A.currentTime - t0) : -1 }; // where the song is, for menu-scene.js; -1 while there is none

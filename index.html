@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The Stag Below</title>
-<meta name="claude:search" content="A first-person walking game in four levels: a foggy forest with a ruined temple; the Blue Hollow, a night gorge with lava caves; the Green Below, a dark drowned valley with blue energy fountains and a ceremony behind bars; and the Ashen Star, a black and dark blue plain where five fires draw a burning pentagram, a lever turns one mirror to face another and opens a way through the glass, and figures move on the hills. Every level hides one keepsake and ends with a handwritten page for the journal. Find locations and hidden secret items, gather ingredients for magic, fly, light new magics on a map between levels, and walk with a small gremlin that shields you from acid rain. From level 3 a self-aiming energy weapon fights goblins. On its public page two people can play together with a code, as one of two heroes. Low-resolution 3D with wobbling textures, like a mid-1990s console adventure.">
+<meta name="claude:search" content="A first-person walking game in eight levels, in a dark forest and the places below it. Find locations and hidden items, gather ingredients for magic, fly, and light new magics on a map between levels. For one player, or for two with a code on its public page. For computers, phones and tablets.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Metamorphous&family=Alegreya+Sans:wght@400;500;700&family=La+Belle+Aurore&display=swap">
 <style>
@@ -36,25 +36,38 @@ h1{font:400 clamp(34px,6vw,52px)/1.05 Metamorphous,Georgia,serif;margin:0 0 10px
 dl{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;margin:20px 0;font-size:16px}
 dt{font-weight:700}dd{margin:0;color:#cfd2c0}
 input[type=range]{width:100%;height:32px;accent-color:var(--moss)}
+#panel details:not([open])+details:not(#admin){margin-top:0}#panel details>summary~*{margin-top:8px}#panel summary{min-height:44px}
+#panel #found:empty{display:none}#thumbs{display:none}.thumb #thumbs{display:grid}.thumb #keys{display:none}
+#admin{margin-top:26px}#panel #admin>summary{display:inline-block;font-size:14px;color:#98a18d;padding:11px 14px 11px 0}#admin>.lab{margin-top:14px}
+@media(max-width:900px){#panel{padding-bottom:120px}}
+body:has(#menu:not([hidden])) :is(#pz,#th-pz,#pad){display:none!important}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 </style>
 <div id="menu"><div id="panel">
 <h1 id="title">The Stag Below</h1>
 <p id="intro">Something was built in this forest, and then it was left alone. Follow the path, or don't.</p>
 <div class="row"><button id="go" disabled>Growing the forest…</button><button id="rite-go" hidden>Open the magic map</button><button id="unstick" hidden>I'm stuck, take me to the path</button></div>
-<dl id="keys"><dt>W A S D</dt><dd>walk (arrow keys walk and turn)</dd><dt>Mouse</dt><dd>look around</dd><dt>Shift, Space</dt><dd>run, jump</dd><dt>E</dt><dd>pick up, or gather from the ground</dd><dt>I, M</dt><dd>bag, map</dd><dt>4 to 9</dt><dd>magic</dd><dt>Click, Q</dt><dd>shoot blue energy (from level 3)</dd><dt>F</dt><dd>lantern</dd><dt>1, 2, 3</dt><dd>change the light</dd><dt>Esc</dt><dd>pause</dd></dl>
-<span class="lab">Light</span>
-<div class="row" id="moods"><button data-m="0">Morning fog</button><button data-m="1">Green dusk</button><button data-m="2">Moonlight</button></div>
+<p id="found"></p>
+<details><summary>How to play</summary>
+<dl id="keys"><dt>W A S D</dt><dd>walk (arrow keys walk and turn)</dd><dt>Mouse</dt><dd>look around</dd><dt>Shift, Space</dt><dd>run, jump</dd><dt>E</dt><dd>pick up, or gather from the ground</dd><dt>I, M</dt><dd>bag, map</dd><dt>4 to 9</dt><dd>magic</dd><dt>Click, Q</dt><dd>shoot blue energy (from level 3)</dd><dt>F</dt><dd>lantern</dd><dt>Esc</dt><dd>pause</dd></dl>
+<dl id="thumbs"><dt>Left thumb</dt><dd>walk</dd><dt>Right thumb</dt><dd>look around</dd><dt>Buttons</dt><dd>they appear on the screen when you need them</dd></dl>
+</details>
+<details><summary>Settings</summary>
 <div class="row"><button id="pixels" aria-pressed="false">Pixel look</button><button id="feet" aria-pressed="true">Footsteps</button><button id="tune" aria-pressed="true">Melodies</button><button id="tips" aria-pressed="true" title="Short help the first time you meet something. Off and on again shows every tip once more.">Tips</button><button id="full" aria-pressed="true" hidden>Full screen</button></div>
 <div class="two"><label class="lab">Sound<input id="vol" type="range" min="0" max="100" value="70"></label><label class="lab">Look speed<input id="sens" type="range" min="20" max="250" value="100"></label></div>
-<p id="found" style="margin-top:14px"></p>
+<div class="row"><button id="t-reset">Start level over</button></div>
+</details>
 <details id="duo" hidden><summary>Play together</summary>
 <span class="lab">Your hero</span><div class="row" id="heroes"><button><canvas width="150" height="200"></canvas>Wren</button><button><canvas width="150" height="200"></canvas>Rook</button></div>
 <label class="lab">Your name<input id="duo-name" type="text" maxlength="14" autocomplete="off" placeholder="optional"></label>
 <div id="duo-off"><div class="row"><button id="duo-host">Invite someone</button></div><label class="lab" for="duo-in">Or type the code you were given</label><div class="row"><input id="duo-in" type="text" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code"><button id="duo-join">Join</button></div><p id="duo-note" aria-live="polite"></p></div>
 <div id="duo-on" hidden><p>Your code <b id="duo-code"></b><button id="duo-link">Copy invitation link</button></p><p id="duo-say" role="status"></p><div class="row"><button id="duo-go" hidden>Go to them</button><button id="duo-leave">Stop playing together</button></div></div>
 </details>
-<details><summary>For testing</summary><div class="row"><button id="t-stuff">Fill my bag</button><button id="t-portal">Open the portal</button><button id="t-lev">Go to level 2</button><button id="t-reset">Start level over</button></div><p id="t-note" aria-live="polite"></p></details>
+<details id="admin"><summary>Admin</summary>
+<div id="ways"></div>
+<span class="lab">Light</span>
+<div class="row" id="moods"><button data-m="0">Morning fog</button><button data-m="1">Green dusk</button><button data-m="2">Moonlight</button></div>
+<div class="row"><button id="t-stuff">Fill my bag</button><button id="t-portal">Open the portal</button><button id="t-lev">Go to level 2</button></div><p id="t-note" aria-live="polite"></p></details>
 </div></div>
 <style>
 #duo input[type=text]{display:block;width:100%;height:44px;padding:0 12px;background:#0d140f;border:1px solid #6d7b66;user-select:text;-webkit-user-select:text}#duo .row{align-items:center}#duo #duo-in{width:9ch;flex:1;max-width:180px;font-size:22px;letter-spacing:.14em;text-transform:uppercase}
@@ -136,11 +149,15 @@ img{image-rendering:pixelated}#toast img{width:30px;height:30px}
 <div id="touch"><div id="stick"><div id="nub"></div></div><div id="tb"><button id="ts" hidden>Shoot</button><button id="te">Take</button><button id="tl">Lantern</button><button id="tj">Jump</button></div><div id="tp"><button id="tm">Map</button> <button id="ti">Bag</button> <button id="tpp">Pause</button></div></div>
 <script>
 // Every update carries a new number (stamp.sh), and every file is asked for by it, so a browser never mixes old files with new ones.
-const VERSION = '261225131953', FRESH = /\.github\.io$/.test(location.hostname) ? '?v=' + VERSION : '';
+const VERSION = '261225184051', FRESH = /\.github\.io$/.test(location.hostname) ? '?v=' + VERSION : '';
 if (FRESH) fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { // an old copy of this page: fetch the new one, once, unless someone is already walking
   t = t.trim(); if (!t || t === VERSION || sessionStorage.getItem('the-stag-below-asked') === t || document.getElementById('menu').hidden) return;
   sessionStorage.setItem('the-stag-below-asked', t); return fetch(location.href, { cache: 'reload' }).then(() => { if (!document.getElementById('menu').hidden) location.reload(); });
 }).catch(() => {});
+// A phone or tablet without a mouse: the menu speaks of thumbs, not of keys.
+if (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-hover:hover)').matches) document.documentElement.classList.add('thumb');
+{ const a = document.getElementById('admin'), k = 'the-stag-below-admin'; try { a.open = !!sessionStorage.getItem(k); a.addEventListener('toggle', () => { if (a.open) sessionStorage.setItem(k, 1); else sessionStorage.removeItem(k); }); } catch (e) {} } // stays open while levels are tested, until the page is closed
+document.write('<script src="phone-sound.js' + FRESH + '"><\/script>');
 document.write('<script src="levels.js' + FRESH + '"><\/script>');
 document.write('<script src="menu-song.js' + FRESH + '"><\/script>');
 </script>
