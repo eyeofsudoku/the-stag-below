@@ -254,7 +254,7 @@ const snd = (() => {
   // Every other melody is the small tune of the music box, recorded once for each of the first four levels (tune1.mp3 to tune4.mp3). In the third it is sung, so its words are written on the screen: [from, to, words, meaning].
   const SUNG = { 3: [0, 17.5].flatMap(o => [['Voca me', 'call me'], ['sub silvam', 'beneath the forest'], ['in noctem', 'into the night'], ['Amen', '']].map(([a, b], i) => [o + .3 + i * 4, o + 4.2 + i * 4, a, b])) };
   let rec = null, song = null; S.loadSong = async () => { if (rec || LV.n > 4 && LV.n !== 6) return; try { const r = await fetch(`tune${LV.n}.mp3` + FRESH); if (r.ok) rec = await A.decodeAudioData(await r.arrayBuffer()); } catch (e) {} }; // without the file, only the other melodies play
-  const words = w => { const p = $('choir'); if (w) SUBS.show(p, w[2], { means: w[3] }); else SUBS.hide(p); };
+  const words = w => { const p = $('choir'); if (w) SUBS.show(p, w[2], { means: w[3], song: true }); else SUBS.hide(p); };
   const songOut = () => { if (!song) return; const { s, e } = song, t = A.currentTime; song = null; words(null); e.gain.setTargetAtTime(0, t, .4); s.stop(t + 2.5); };
   const singSmall = () => { const s = A.createBufferSource(), e = A.createGain(), t = A.currentTime + .1, me = song = { s, e }, W = SUNG[LV.n] || []; let now = null; s.buffer = rec; s.connect(e).connect(dry); s.start(t); s.onended = () => { if (song === me) { song = null; words(null); } };
     const step = () => { if (song !== me) return; if (!tune || vb || (VG && VG.gaze())) return songOut(); const p = A.currentTime - t - (A.outputLatency || 0), w = W.find(q => p >= q[0] && p < q[1]) || null; if (w !== now) words(now = w); requestAnimationFrame(step); }; step(); return rec.duration; };

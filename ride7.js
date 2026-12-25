@@ -26,7 +26,7 @@ const RIDE7 = (() => {
 #ride7 #r7-en{margin-top:4px;font:500 clamp(17px,1.8vw,21px)/1.3 "Alegreya Sans",system-ui,sans-serif;color:#dfe2cf;min-height:1.3em}
 #ride7 #r7-tip{position:fixed;left:0;right:0;top:12%;text-align:center;padding:0 16px;font:400 clamp(20px,2.8vw,28px)/1.25 Metamorphous,Georgia,serif;text-shadow:0 2px 0 #000,0 0 14px #000;opacity:0;transition:opacity .8s;pointer-events:none}
 #ride7 #r7-tip.on{opacity:1}
-#ride7 #r7-hint{position:fixed;left:50%;bottom:27%;transform:translateX(-50%);padding:5px 14px 5px 8px;background:#0d140fd9;border:1px solid #6d7b66;white-space:nowrap;pointer-events:none}
+#ride7 #r7-hint{position:fixed;left:50%;bottom:max(36%,196px);transform:translateX(-50%);padding:5px 14px 5px 8px;background:#0d140fd9;border:1px solid #6d7b66;white-space:nowrap;pointer-events:none}
 #ride7 #r7-hint::before{content:"E";display:inline-block;margin-right:9px;padding:0 8px;background:var(--ink);color:#12180f;font-weight:700}
 #ride7 #r7-jump{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);min-width:120px;min-height:64px;touch-action:none}
 #ride7 #r7-pz{position:fixed;right:14px;top:14px;display:none}

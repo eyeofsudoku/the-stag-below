@@ -73,7 +73,7 @@ function makeSix(C) {
     S.ready = () => !!buf; return S;
   })();
   let sayT = 0, sayP = 0; const box = $('choir');
-  function say(a, b, sec, pri) { if (!box || sayT > .5 && pri < sayP) return; SUBS.show(box, a, { means: b || '', said: !b }); sayT = sec; sayP = pri; }
+  function say(a, b, sec, pri) { if (!box || sayT > .5 && pri < sayP) return; SUBS.show(box, a, { means: b || '', said: !b, song: !!b }); sayT = sec; sayP = pri; }
   let hymn = 99; const HYMN = [[0, 2.1], [1.95, 2.5], [4.35, 2.4]];
   function verdict() { hymn = 0; SND.stop(); alive().forEach(f => { f.talk = 5.6; f.speak = 7 + f.i * 1.1; SND.voice(f, 'verdict', f.i, 1, [1, .94, 1.05][f.i]); }); }
   function chant(dt) { if (hymn > 9) return; const was = hymn; hymn += dt; HYMN.forEach(([at, sec], k) => { if (was <= at && hymn > at) say(...SAY6[1][k], sec, 3); }); if (hymn > 7) hymn = 99; }

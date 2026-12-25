@@ -1,5 +1,6 @@
 // subs.js: everything that is spoken or sung, written on the screen in one way in the whole game.
 // Spoken words: the plain, legible font (#line). Latin: the font of the title, with its meaning in the plain font below (#choir).
+// Three places: a song (song: true) at the top, prompts such as the E sign in the middle, speech below. So nothing covers anything.
 // Never more than two lines; a longer phrase is cut where one would breathe, the shorter part above. Nothing vanishes before it can be read.
 const SUBS = (() => {
   const ONE = 20, WHOLE = 28, MAX = 42, LEAST = 1.15, timers = new Map();
@@ -18,8 +19,8 @@ const SUBS = (() => {
   }
   function write(el, text, who) { el.textContent = ''; if (text) lines(text).forEach((t, i) => { const s = document.createElement('span'); if (!i && who) { const n = document.createElement('em'); n.textContent = who + ':'; s.append(n, ' '); } s.append(t); if (i) el.append(' '); el.append(s); }); }
   // el: #line or #choir. means: what the Latin says. said: plain words in the box of the Latin.
-  function show(el, text, { who = '', means = '', said = false } = {}) {
-    clearTimeout(timers.get(el)); const b = el.querySelector('b'); if (b) { write(b, text); write(el.querySelector('i'), means); el.classList.toggle('said', said); } else write(el, text, who); el.classList.add('on'); el.since = performance.now();
+  function show(el, text, { who = '', means = '', said = false, song = false } = {}) {
+    clearTimeout(timers.get(el)); const b = el.querySelector('b'); if (b) { write(b, text); write(el.querySelector('i'), means); el.classList.toggle('said', said); el.classList.toggle('song', song); } else write(el, text, who); el.classList.add('on'); el.since = performance.now();
   }
   function hide(el) { if (!el.classList.contains('on')) return; clearTimeout(timers.get(el)); const rest = LEAST - (performance.now() - (el.since || 0)) / 1000; if (rest <= 0) el.classList.remove('on'); else timers.set(el, setTimeout(() => el.classList.remove('on'), rest * 1000)); }
   return { lines, parts, write, show, hide };
