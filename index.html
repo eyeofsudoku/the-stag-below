@@ -38,9 +38,10 @@ dt{font-weight:700}dd{margin:0;color:#cfd2c0}
 input[type=range]{width:100%;height:32px;accent-color:var(--moss)}
 #panel details:not([open])+details:not(#admin){margin-top:0}#panel details>summary~*{margin-top:8px}#panel summary{min-height:44px}
 #panel #found:empty{display:none}#thumbs{display:none}.thumb #thumbs{display:grid}.thumb #keys{display:none}
+#zero-ask{border-left:3px solid var(--moss);padding:2px 0 1px 16px;margin:0 0 14px}#panel #zero-ask p{margin:0 0 12px;text-wrap:pretty}#zero-ask[hidden]{display:none}
 #admin{margin-top:26px}#panel #admin>summary{display:inline-block;font-size:14px;color:#98a18d;padding:11px 14px 11px 0}#admin>.lab{margin-top:14px}
 @media(max-width:900px){#panel{padding-bottom:120px}}
-body:has(#menu:not([hidden])) :is(#pz,#th-pz,#pad){display:none!important}
+body:has(#menu:not([hidden])) :is(#place,#pz,#th-pz,#pad){display:none!important}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 </style>
 <div id="menu"><div id="panel">
@@ -55,7 +56,8 @@ body:has(#menu:not([hidden])) :is(#pz,#th-pz,#pad){display:none!important}
 <details><summary>Settings</summary>
 <div class="row"><button id="pixels" aria-pressed="false">Pixel look</button><button id="feet" aria-pressed="true">Footsteps</button><button id="tune" aria-pressed="true">Melodies</button><button id="tips" aria-pressed="true" title="Short help the first time you meet something. Off and on again shows every tip once more.">Tips</button><button id="full" aria-pressed="true" hidden>Full screen</button></div>
 <div class="two"><label class="lab">Sound<input id="vol" type="range" min="0" max="100" value="70"></label><label class="lab">Look speed<input id="sens" type="range" min="20" max="250" value="100"></label></div>
-<div class="row"><button id="t-reset">Start level over</button></div>
+<div class="row"><button id="t-reset">Start level over</button><button id="zero" aria-expanded="false" aria-controls="zero-ask">Start the whole game over</button></div>
+<div id="zero-ask" role="group" aria-labelledby="zero-q" hidden><p id="zero-q">Erase all levels, your bag and everything you found? The game starts from zero. This can't be undone.</p><div class="row"><button id="zero-yes">Yes, erase everything</button><button id="zero-no">No, keep it</button></div></div>
 </details>
 <details id="duo" hidden><summary>Play together</summary>
 <span class="lab">Your hero</span><div class="row" id="heroes"><button><canvas width="150" height="200"></canvas>Wren</button><button><canvas width="150" height="200"></canvas>Rook</button></div>
@@ -149,7 +151,7 @@ img{image-rendering:pixelated}#toast img{width:30px;height:30px}
 <div id="touch"><div id="stick"><div id="nub"></div></div><div id="tb"><button id="ts" hidden>Shoot</button><button id="te">Take</button><button id="tl">Lantern</button><button id="tj">Jump</button></div><div id="tp"><button id="tm">Map</button> <button id="ti">Bag</button> <button id="tpp">Pause</button></div></div>
 <script>
 // Every update carries a new number (stamp.sh), and every file is asked for by it, so a browser never mixes old files with new ones.
-const VERSION = '261225184404', FRESH = /\.github\.io$/.test(location.hostname) ? '?v=' + VERSION : '';
+const VERSION = '261225221554', FRESH = /\.github\.io$/.test(location.hostname) ? '?v=' + VERSION : '';
 if (FRESH) fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { // an old copy of this page: fetch the new one, once, unless someone is already walking
   t = t.trim(); if (!t || t === VERSION || sessionStorage.getItem('the-stag-below-asked') === t || document.getElementById('menu').hidden) return;
   sessionStorage.setItem('the-stag-below-asked', t); return fetch(location.href, { cache: 'reload' }).then(() => { if (!document.getElementById('menu').hidden) location.reload(); });
@@ -159,6 +161,7 @@ if (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-hover:hover)').m
 { const a = document.getElementById('admin'), k = 'the-stag-below-admin'; try { a.open = !!sessionStorage.getItem(k); a.addEventListener('toggle', () => { if (a.open) sessionStorage.setItem(k, 1); else sessionStorage.removeItem(k); }); } catch (e) {} } // stays open while levels are tested, until the page is closed
 document.write('<script src="phone-sound.js' + FRESH + '"><\/script>');
 document.write('<script src="levels.js' + FRESH + '"><\/script>');
+document.write('<script src="zero.js' + FRESH + '"><\/script>');
 document.write('<script src="menu-song.js' + FRESH + '"><\/script>');
 document.write('<script src="film.js' + FRESH + '"><\/script>');
 </script>
@@ -167,7 +170,6 @@ document.write('<script src="film.js' + FRESH + '"><\/script>');
 { // Which level? Remembered in this browser. Only that level's files are loaded.
   let n = 1; try { n = +localStorage.getItem('the-stag-below-level') || 1; } catch (e) {} if (/^stag:/.test(window.name)) try { n = JSON.parse(window.name.slice(5)).level || n; } catch (e) {}
   try { window.DUO = JSON.parse(sessionStorage.getItem('the-stag-below-duo')); } catch (e) {} if (window.DUO && window.DUO.role === 'guest') n = +window.DUO.level || n; // a guest is where the host is
-  try { window.NEW_PLAYER = !window.DUO && +sessionStorage.getItem('the-stag-below-new') || 0; } catch (e) {} if (window.NEW_PLAYER) n = window.NEW_PLAYER; // a try as a new player: saves of its own, the real ones stay untouched
   const files = n === 8 ? ['net', 'subs', 'together', 'level8/start'] : n >= 2 ? ['fine', 'core', 'subs', 'wild', 'takes', 'items', 'hides', 'caves', 'arms', 'vigil', ...(n === 5 ? ['giant-face', 'face-data', 'ink-data', 'cathedral'] : []), ...(n === 6 ? ['house-data'] : []), 'level' + n, ...(n === 2 ? ['hallroom', 'taken-music', 'hall'] : []), 'spiders', ...(n === 3 ? ['titan', 'deep'] : []), 'creature-data', 'creatures2', 'creatures', 'rite', 'heroes', 'hero-data', 'moves', 'heroes2', 'net', ...(n > 2 ? ['witches'] : []), ...(n === 4 ? ['mirror', 'fireballs', 'fire-music', 'star'] : []), ...(n === 5 ? ['own-shadow', 'ring-moves', 'folk-data', 'circle-voices', 'ring', 'circle-view', 'level5-life'] : []), ...(n === 6 ? ['ring-moves', 'three-data', 'three6', 'portal-hum', 'level6-life'] : []), ...(n === 7 ? ['likeness', 'eye7', 'crowd7', 'woman-data', 'woman-hand', 'woman7', 'ride7', 'level7-life'] : []), 'tips', 'hero-talk', 'together', 'tale-text', 'hand', 'signs', 'tale', 'menu-stag', 'menu-scene', 'game'] : ['fine', 'core', 'subs', 'wild', 'takes', 'world', 'places', 'plants', 'items', 'hides', 'level1', 'arms', 'rite', 'heroes', 'hero-data', 'moves', 'heroes2', 'net', 'witches', 'escape', 'tips', 'hero-talk', 'together', 'tale-text', 'hand', 'menu-stag', 'stag-walk', 'stag-far', 'signs', 'tale', 'menu-scene', 'game'];
   for (const f of files) { const s = document.createElement('script'); s.src = f + '.js' + FRESH; s.async = false; document.body.append(s); }
 }

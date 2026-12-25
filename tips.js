@@ -19,7 +19,7 @@ const TIP_CARDS = {
 };
 const TIP_NOW = ['shoot', 'pack', 'call', 'portal']; // these cannot wait for the card before them
 function makeTips(C) {
-  const KEY = 'the-stag-below-' + (window.NEW_PLAYER ? 'new-' : '') + 'tips', $ = i => document.getElementById(i), box = $('tip'), sw = $('tips'), seen = new Set(), queue = []; let on = true, now = null, t = 0, gap = 0, walked = 0, poll = 0, known = false;
+  const KEY = 'the-stag-below-tips', $ = i => document.getElementById(i), box = $('tip'), sw = $('tips'), seen = new Set(), queue = []; let on = true, now = null, t = 0, gap = 0, walked = 0, poll = 0, known = false;
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { known = true; on = s.on !== 0; for (const k of s.seen || []) seen.add(k); } } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ on: on ? 1 : 0, seen: [...seen] })); } catch (e) {} };
   const close = () => { now = null; gap = 2; box.hidden = true; }, paint = () => sw.setAttribute('aria-pressed', on);

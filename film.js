@@ -1,6 +1,5 @@
 // film.js: the opening film, before the first steps into level 1. It stands by itself: index.html loads it after menu-song.js.
-// It plays after the click on start: always before a fresh level 1, and once in front of a saved game. The menu keeps a button to see it again,
-// and under "Admin" one to start like a new player, with saves of its own, so that the real ones stay untouched.
+// It plays after the click on start: always before a fresh level 1, and once in front of a saved game. The menu keeps a button to see it again.
 // Its last picture is the first picture of the game, so the game starts underneath and the film melts away.
 // Without the film files (film-wren-7.mp4, film-rook-7.mp4; the number is the cut, raised so that no browser keeps an old one) nothing here shows and the game starts as before.
 {
@@ -59,11 +58,4 @@
     show(whole => { GAME.begin(how); if (whole && first) GAME.film.clear(); if (first) setTimeout(() => GAME.film.say('Find her.'), whole ? 1600 : 2600); }); }
   go.addEventListener('click', e => { if (on) { e.stopImmediatePropagation(); return; } if (!have || !GAME.film || !due()) { walked = true; return; } e.preventDefault(); e.stopImmediatePropagation(); walkIn({ pointerType: e.pointerType }); }, true);
   again.addEventListener('click', e => { if (on || go.disabled) return; if (fresh() && due()) walkIn({ pointerType: e.pointerType }); else show(() => {}); });
-
-  // Start like a new player: the page loads again with an empty set of saves (names beginning with the-stag-below-new-). Another button leads back.
-  const ses = (k, v) => { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} }, NEW = 'the-stag-below-new';
-  ses(NEW + '-first', null);
-  const turn = start => { if (on || go.disabled) return; GAME.film.leave(); try { for (const k of Object.keys(localStorage)) if (k.startsWith(NEW + '-')) localStorage.removeItem(k); } catch (e) {} ses(NEW, start ? 1 : null); if (start) ses(NEW + '-first', 1); location.reload(); };
-  const b = document.createElement('button'); let trial = false; try { trial = !!sessionStorage.getItem(NEW) && !window.DUO; } catch (e) {}
-  b.id = 'film-new'; b.textContent = trial ? 'Back to my saved game' : 'Start like a new player'; b.addEventListener('click', () => turn(!trial)); if (trial) go.parentNode.append(b); else $('t-lev').parentNode.append(b);
 }
