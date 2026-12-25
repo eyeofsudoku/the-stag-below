@@ -14,7 +14,7 @@ function makeCircleView(C) {
   function hero() { if (kind !== C.kind()) { kind = C.kind(); if (me) scene.remove(me.G); me = makeHero(kind); me.G.traverse(o => { o.frustumCulled = false; }); scene.add(me.G); } }
   return {
     // The last one is down. Only for the player whose shot it was, never with little movement asked for.
-    start() { if (!C.calm && t < 0) { t = seen = 0; hero(); me.G.visible = false; } },
+    start(late = 0) { if (!C.calm && t < 0) { t = seen = Math.min(late, WAIT); hero(); me.G.visible = false; } },
     busy: () => on, stow: () => t > WAIT - .7 && t < END - .3 && !C.away(), // the arm with the lantern goes down before the view leaves
     k: () => k, skip() { if (on && t > WAIT + .6 && t < BACK) t = Math.max(t, BACK); },
     camera(dt) {

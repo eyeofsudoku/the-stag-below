@@ -23,7 +23,7 @@ function makeTale(C) {
   const again4 = L === 4; let took = false; const lies = 'lies' + L, there = () => !kept.has(L) || seen.has(lies) || again4 && !took; // lies: the level was started over; what you kept stays yours, and can be found again
   if (again4) { ['g4', 'sh', 'pn'].forEach(k => seen.delete(k)); save(); }
   const restart = keys => { keys.forEach(k => seen.delete(k)); if (kept.has(L) && it) seen.add(lies); save(); };
-  function take(quiet, who) { if (quiet ? kept.has(L) : !there()) return; if (!quiet) { took = true; seen.delete(lies); } nextCall = Math.max(nextCall, 60); kept.add(L); save(); if (quiet) return; const k = TALE.keep[L]; snd.keep(); C.say(k[0]); C.toast(who ? `${who} found: ${k[0]}` : k[0], k[1]); C.toast(k[2]); C.toast(TALE.ui.stays); }
+  function take(quiet, who) { if (quiet ? kept.has(L) : !there()) return; if (!quiet) { took = true; seen.delete(lies); } nextCall = Math.max(nextCall, 60); kept.add(L); save(); if (quiet) return; const k = TALE.keep[L]; snd.keep(); if (!who) C.kept(); C.say(k[0]); C.toast(who ? `${who} found: ${k[0]}` : k[0], k[1]); C.toast(k[2]); C.toast(TALE.ui.stays); }
   const uses = []; if (it) uses.push({ x: it[0], y: it[1], z: it[2], r: 2.1, on: there, verb: () => 'Take it', act: () => C.emit('k') });
   let knocked = -99; if (K && K.mark) { const m = K.at(2.9, 0, 0); uses.push({ x: m[0], y: m[1], z: m[2], r: 2.2, on: () => !there() && T0 - knocked > 6.5, verb: () => TALE.ui.knock, act() { knocked = T0; snd.knock(3, 'wood', .7); setTimeout(() => snd.knock(2, 'under', 1), 3300); } }); }
 
@@ -42,7 +42,7 @@ function makeTale(C) {
   const CALL_AT = { 1: LV.n === 1 && SPOTS.well, 2: [-33, 33], 3: [-25, 17], 4: [48, 58], 5: [0, -21] }[L];
   function calling(dt) {
     nextCall -= dt; calm = C.quiet() && (!it || kept.has(L) || Math.hypot(P.x - it[0], P.z - it[2]) > 36) ? calm + dt : 0; if (nextCall > 0 || calm < 4) return; const k = 'final' + L, first = !seen.has(k), said = [1, 2, 3, 4, 5].filter(n => n <= L && n !== lastCall), n = first ? L : said[Math.random() * said.length | 0] || 1; if (first ? !CALL_AT || Math.hypot(P.x - CALL_AT[0], P.z - CALL_AT[1]) > (L === 5 ? 13 : 8) : false) return;
-    if (!snd.call(P.yaw + Math.PI + (Math.random() < .5 ? -1 : 1) * (.5 + Math.random() * .7), first ? 1 : .55 + Math.random() * .3, n)) { nextCall = 5; return; } lastCall = n; nextCall = 540 + Math.random() * 420; humT = Math.max(humT, 25); if (first) { seen.add(k); save(); }
+    if (!snd.call(P.yaw + Math.PI + (Math.random() < .5 ? -1 : 1) * (.5 + Math.random() * .7), first ? 1 : .55 + Math.random() * .3, n)) { nextCall = 5; return; } lastCall = n; nextCall = 540 + Math.random() * 420; humT = Math.max(humT, 25); if (first) { seen.add(k); save(); if (L === 1) C.answer('p1', 7.6); } // the hero answers her
   }
   function whisper(w = TALE.whisper[L], g) { if (w !== TALE.whisper[L] || !snd.said(L)) snd.whisper(w[1], g); line.textContent = w[0]; line.classList.add('on'); setTimeout(() => line.classList.remove('on'), 4200); }
   return {

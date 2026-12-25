@@ -27,7 +27,7 @@ function makeTips(C) {
   const write = (d, s) => s.split(/(\[[^\]]+\])/).forEach(p => { if (p[0] === '[') { const k = document.createElement('kbd'); k.textContent = p.slice(1, -1); d.append(k); } else if (p) d.append(p); });
   function open(q) {
     const [head, text, thumb] = TIP_CARDS[q.k], touch = C.touch(), say = (touch && thumb || text).replace('#', q.key || '').replace('*', q.name || ''), row = (tag, s) => { const d = document.createElement(tag); write(d, s); box.append(d); return d; };
-    box.textContent = ''; row('b', head); row('p', say); const x = document.createElement('button'); x.textContent = '\u00d7'; x.setAttribute('aria-label', 'Close'); x.tabIndex = -1; box.append(x); now = q; t = 0; q.long = 7 + say.length / 11; box.hidden = false; seen.add(q.k); save();
+    box.textContent = ''; row('b', head); row('p', say); const x = document.createElement('button'); x.textContent = '\u00d7'; x.setAttribute('aria-label', 'Close'); x.tabIndex = -1; box.append(x); now = q; t = 0; q.long = 7 + say.length / 11; box.hidden = false; if (C.knock) C.knock(); seen.add(q.k); save();
   }
   // Asks for a card. True if it will be shown, so that nothing else has to say the same.
   function show(k, o) { if (!on || !TIP_CARDS[k] || seen.has(k) || now && now.k === k) return false; if (queue.some(q => q.k === k)) return true; const q = { k, ...o }; if (TIP_NOW.includes(k)) { queue.unshift(q); if (now) close(); gap = 0; } else queue.push(q); return true; }

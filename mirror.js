@@ -48,7 +48,7 @@ function makeMirrorRoom(C) {
       if (!C.got()) return; if (P.z < -55.4) near = true; if (!play || !near || C.seen('sh')) return;
       if (Math.cos(P.yaw) > -.25) return; // still turned to the altar
       const n = C.copies.filter(inView).length, turning = Math.abs(P.yaw - yaw0) > dt * 1.4; yaw0 = P.yaw; if (n > 1) wait += dt; if (Math.abs(P.pitch) > .5 || !n || !wait && P.z < -54 || turning && wait < .35 && n > 1) return; C.once('sh'); strike();
-      const who = C.copies.filter(h => h.ok && (inView(h) || Math.abs(side(h)) < 1.9)).sort((a, b) => Math.abs(side(a)) - Math.abs(side(b))).slice(0, 4).sort((a, b) => side(a) - side(b)), mid = Math.floor((4 - who.length) / 2); A1 = { t: 0, yaw: P.yaw, who };
+      const who = C.copies.filter(h => h.ok && (inView(h) || Math.abs(side(h)) < 1.9)).sort((a, b) => Math.abs(side(a)) - Math.abs(side(b))).slice(0, 4).sort((a, b) => side(a) - side(b)), mid = Math.floor((4 - who.length) / 2); A1 = { t: 0, yaw: P.yaw, who }; C.cry(2);
       for (const [i, h] of who.entries()) { h.spot = SPOT[i + mid]; homes.set(h, [h.G.position.clone(), h.G.rotation.y]); }
     }
     const a = A1; a.t += dt; const t = a.t, end = IN + HOLD, go = clamp(t / IN), back = ease((t - end) / BACK_T), k = go * go * (3 - 2 * go) * (1 - back), up = ease(t / .2) * (1 - ease((t - end - .15) / .6)); if (t < IN * .8) a.yaw = P.yaw; // they come to where you look now
@@ -107,7 +107,7 @@ function makeMirrorRoom(C) {
   function press(dt, play) {
     if (!A2) {
       const d = BACK - P.z; if (!play || !C.got() || !C.seen('sh') || C.seen('pn') || C.quiet > 0 || d > 3 || d < .3 || Math.abs(P.x - G.x) > 2.2 || P.y > 2) return;
-      const dx = G.x - P.x, l = Math.hypot(dx, d); if ((-Math.sin(P.yaw) * dx - Math.cos(P.yaw) * d) / l < .8 || Math.abs(P.pitch) > .25 && d > 1.9) return; C.once('pn'); A2 = { t: 0 }; bolt();
+      const dx = G.x - P.x, l = Math.hypot(dx, d); if ((-Math.sin(P.yaw) * dx - Math.cos(P.yaw) * d) / l < .8 || Math.abs(P.pitch) > .25 && d > 1.9) return; C.once('pn'); A2 = { t: 0 }; bolt(); C.answer('p5', 1.1);
     } else A2.t += dt;
     const t = A2.t, L = light(t), n = C.calm ? 0 : t < STRIKES[1] ? 0 : t < STRIKES[2] ? 1 : 2; pane.visible = true; air.visible = L > .01; S.x = G.x + FROM[n] * .7; W.wN.value = n; W.wL.value = L; W.wF.value = ease(t / .05) * (1 - ease((t - 1.6) / .85)); W.wK.value = 1 - ease((t - 1.9) / 1.05); W.wG.value = (.3 + .7 * ease(t / .32)) * (1 - ease((t - 1.7) / 1.25)); shine(G.x, G.y + 2.4, BACK - .7, L * .28);
     if (t > OVER) { A2 = null; pane.visible = air.visible = false; W.wL.value = W.wG.value = W.wF.value = 0; shine(0, 0, 0, 0); }

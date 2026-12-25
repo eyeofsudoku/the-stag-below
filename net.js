@@ -60,7 +60,7 @@ function makeNet(C) {
     } else if (['loc', 'items', 'burnt', 'ev'].includes(m.t)) learn(m.t, [m.i]);
     else if (m.t === 'portal') C.setPortal({ x: num(m.x, -76, 76), y: num(m.y, -30, 40), z: num(m.z, -90, 100) }, role === 'guest');
     else if (m.t === 'shot') { mate.point = 1; C.shot(hero ? [hero.G.position.x, hero.G.position.y + 1.3, hero.G.position.z] : [0, 0, 0], [num(m.x, -90, 90), num(m.y, -60, 60), num(m.z, -100, 110)]); }
-    else if (m.t === 'hit') C.hit(num(m.i, 0, 4) | 0); else if (m.t === 'rain') C.rain(); else if (m.t === 'woke') C.wake(); else if (m.t === 'gift') { mate.gift = text(m.n, 40); C.changed(); }
+    else if (m.t === 'scene') C.film(text(m.i, 12)); else if (m.t === 'hit') C.hit(num(m.i, 0, 4) | 0); else if (m.t === 'rain') C.rain(); else if (m.t === 'woke') C.wake(); else if (m.t === 'gift') { mate.gift = text(m.n, 40); C.changed(); }
     else if (m.t === 'hero') { if (role === 'guest') { mate.hero = m.k === 1 ? 1 : 0; kind = 1 - mate.hero; dress(); } } else if (m.t === 'name') { mate.name = text(m.n, 14) || HEROES[mate.hero].name; paint(); }
   }
   setInterval(() => {
@@ -97,7 +97,7 @@ function makeNet(C) {
   { const h = location.hash.slice(1).toUpperCase(); if (online && !role && /^[A-Z2-9]{5}$/.test(h)) { $('duo').open = true; $('duo-in').value = h; $('duo-note').textContent = 'You are invited. Press Join.'; } }
 
   return {
-    step, paint, mate: () => live && mate && mate.hi ? mate : null, playing: () => !!role && !!mate, guest: () => role === 'guest' && live, seen: () => live && mate && mate.hi && mate.s && mate.begun && hero && hero.G.visible ? { x: mate.s.x, y: mate.s.y, z: mate.s.z, yaw: mate.s.yaw, pitch: mate.s.pitch, spd: mate.s.spd < .25 ? 0 : mate.s.spd, air: mate.air, fly: mate.fly, lamp: mate.lamp, kind: mate.hero, touch: mate.touch || 0 } : null, shot: p => send({ t: 'shot', x: p.x, y: p.y, z: p.z }), hitFar: i => send({ t: 'hit', i }), rain: () => send({ t: 'rain' }), woke: () => send({ t: 'woke' }), portal: p => send({ t: 'portal', x: p.x, y: p.y, z: p.z }), kind: () => Math.max(0, kind), marker: () => live && mate && mate.s && mate.begun ? mate.s : null,
+    step, paint, mate: () => live && mate && mate.hi ? mate : null, playing: () => !!role && !!mate, guest: () => role === 'guest' && live, seen: () => live && mate && mate.hi && mate.s && mate.begun && hero && hero.G.visible ? { x: mate.s.x, y: mate.s.y, z: mate.s.z, yaw: mate.s.yaw, pitch: mate.s.pitch, spd: mate.s.spd < .25 ? 0 : mate.s.spd, air: mate.air, fly: mate.fly, lamp: mate.lamp, kind: mate.hero, touch: mate.touch || 0 } : null, scene: i => { if (mate && mate.hi) send({ t: 'scene', i }); }, who: () => other(), at: () => live && mate && mate.hi && mate.begun ? mate.at : null, shot: p => send({ t: 'shot', x: p.x, y: p.y, z: p.z }), hitFar: i => send({ t: 'hit', i }), rain: () => send({ t: 'rain' }), woke: () => send({ t: 'woke' }), portal: p => send({ t: 'portal', x: p.x, y: p.y, z: p.z }), kind: () => Math.max(0, kind), marker: () => live && mate && mate.s && mate.begun ? mate.s : null,
     moved(level) { if (role) store({ role, code, level }); }, unready() { ready = false; },
     // What the way on says while two play: both must have passed, and both must be done choosing.
     gate() { if (!role || !mate) return null; if (!live) return Date.now() - gone > 20000 ? { text: `Go on without ${other()}`, press() { C.leaveOn(); } } : { text: `Waiting for ${other()} to come back…`, press: null };

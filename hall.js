@@ -113,7 +113,7 @@ function makeHall(C) {
   const swarm = SPIDERS.hall(m => { m.fragmentShader = m.fragmentShader.replace('vec3 c=t.rgb*vC*', 'vec3 c=.65*t.rgb*vC*'); return own(m); }); G.add(swarm.mesh);
   const height = t => t < RISE ? .13 : t < UP ? .13 + 1.87 * (.55 * ease(t, RISE, RISE + .5) + .45 * ease(t, RISE + .3, ARMS + .6)) + .05 * Math.sin((t - RISE) * 1.5) * ease(t, RISE + 1, ARMS) : BLASTS.reduce((y, [a, b], i) => y + (STEPS[i + 1] - STEPS[i]) * (i === 6 ? clamp((t - a) / (b + .2 - a)) ** 1.7 : ease(t, a, b)), 2);
   const audio = { buf: null, async load() { const k = snd.ctx && snd.ctx(); if (!k || audio.buf || audio.busy) return; audio.busy = true; try { const r = await fetch('hall.mp3' + (typeof FRESH === 'undefined' ? '' : FRESH)); if (r.ok) audio.buf = await k.A.decodeAudioData(await r.arrayBuffer()); } catch (e) {} },
-    play() { const k = snd.ctx && snd.ctx(); if (!k || !audio.buf) return null; const s = k.A.createBufferSource(), g = k.A.createGain(); s.buffer = audio.buf; s.connect(g).connect(k.dry); const t0 = k.A.currentTime; s.start(); return { t: () => k.A.currentTime - t0, stop() { const t = k.A.currentTime; g.gain.setTargetAtTime(0, t, .25); s.stop(t + 1.4); } }; } };
+    play(late = 0) { const k = snd.ctx && snd.ctx(); if (!k || !audio.buf) return null; const s = k.A.createBufferSource(), g = k.A.createGain(); s.buffer = audio.buf; s.connect(g).connect(k.dry); const t0 = k.A.currentTime - late; s.start(0, late); return { t: () => k.A.currentTime - t0, soft(v) { g.gain.setTargetAtTime(v, k.A.currentTime, .1); }, stop() { const t = k.A.currentTime; g.gain.setTargetAtTime(0, t, .25); s.stop(t + 1.4); } }; } };
   const set = (i, x, y, z, r, c, g) => { HU.uLP.value[i].set(x, y, z, r); HU.uLC.value[i].set(c[0] * g, c[1] * g, c[2] * g); };
   // everything that shines in the hall at a moment t; before the scene t is 0, afterwards 99
   function light(t, T) {
@@ -152,20 +152,21 @@ function makeHall(C) {
       cam.position.copy(at); cam.position.x += Math.sin(clock * 47) * shake; cam.position.y += Math.sin(clock * 59 + 1) * shake; M.lookAt(cam.position, look, UPV); cam.quaternion.setFromRotationMatrix(M); cam.fov = lerp(s[6], s[7], e); }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
-  function start() { cine = { t: 0, fov: cam.fov, fl: 0, bl: 0, yaw: Math.atan2(P.x - HX, P.z - HALL2.bars), black: false, out: false }; F.reset(); swarm.reset(); document.body.classList.add('cine'); snd.hushTune(62); sound = audio.play(); if (C.pet) C.pet(true); }
+  function start(late = 0) { cine = { t: late, fov: cam.fov, fl: 0, bl: 0, yaw: Math.atan2(P.x - HX, P.z - HALL2.bars), black: false, out: false }; F.reset(); swarm.reset(); document.body.classList.add('cine'); snd.hushTune(62); sound = audio.play(late); if (C.pet) C.pet(true); }
+  TOGETHER.scene('hall', { can: () => !cine && !seen, load() { audio.load(); room.load(); }, ready: () => room.ready && !!audio.buf, ok: () => Math.abs(P.x - HX) < 3 && P.z < HALL2.bars + 4 && P.z > HALL2.bars, at: [HX + .9, HY, HALL2.bars + 1.5], face: [HX, HALL2.bars - 6], go: late => start(late) });
   function finish() { if (!cine) return; cam.fov = cine.fov; cam.updateProjectionMatrix(); cine = null; document.body.classList.remove('cine'); P.pitch = clamp(P.pitch, -.6, .6); if (sound) { sound.stop(); sound = null; } C.save(); }
   function letOut() { seen = true; if (!C.ev.has('hall')) C.emit('hall'); loose = true; SPIDERS.pour(P, HX, HY + .1, HALL2.bars - .5); }
   const music = makeTakenMusic(C); // from here on another music: taken-music.js
   function step(dt, T, play) {
     clock = T; music.step(play, !!cine && cine.t < BACK); near = Math.hypot(P.x - HX, P.z + 46) < 17 && P.y < 4; G.visible = near || !!cine; lampL.g = seen ? .32 : .55; const lc = seen ? [1.1, .26, .09] : [.62, .68, .80]; lampL.c = lc;
-    if (near && !seen) { audio.load(); room.load(); }
-    if (!cine && play && !seen && near && room.ready && Math.abs(P.x - HX) < 1.5 && P.z < HALL2.bars + 1.75 && !C.busy()) { const f = wrap(P.yaw - Math.atan2(P.x - HX, P.z - (HALL2.bars - 6))); if (Math.abs(f) < .95) start(); }
-    if (cine && play) { const c = cine, was = c.t; c.t += dt; if (sound && c.t < 39.5) { const e = sound.t() - c.t; c.t += clamp(e, -dt * .5, .25); } const t = c.t; // the picture follows the sound
+    if (!seen && (near || TOGETHER.near(HX, -46, 17))) { audio.load(); room.load(); }
+    if (!cine && play && !seen && near && room.ready && Math.abs(P.x - HX) < 1.5 && P.z < HALL2.bars + 1.75 && !C.busy()) { const f = wrap(P.yaw - Math.atan2(P.x - HX, P.z - (HALL2.bars - 6))); if (Math.abs(f) < .95) { start(); C.answer('p4'); TOGETHER.call('hall'); } }
+    if (cine && play) { const c = cine, was = c.t; c.t += dt; if (sound && c.talk !== C.talking()) { c.talk = C.talking(); sound.soft(c.talk ? .55 : 1); } if (sound && c.t < 39.5) { const e = sound.t() - c.t; c.t += clamp(e, -dt * .5, .25); } const t = c.t; // the picture follows the sound
       if (was < BACK - .45 && t >= BACK - .45) c.fade = 1; if (c.fade && t < BACK) C.black(clamp((t - BACK + .45) / .4)); if (was < BACK && t >= BACK) { C.black(1); letOut(); } if (t > BACK + 1 && !c.howl) { c.howl = true; if (C.pet) C.pet(false); } if (t >= END) { finish(); } }
     if (!G.visible) return; const t = cine ? Math.min(cine.t, 40) : seen ? 99 : 0, l = light(cine && cine.t >= BACK ? 99 : t, T); if (cine) { cine.fl = l.fl; cine.bl = l.bl; } const show = t < GONE + .25; F.group.visible = show;
     if (show) { const el = t > SHOCK ? (t < UP ? 1 : .3 + .6 * l.bl) : 0; F.pose(dt, T, { y: height(t), arch: .9 * ease(t, RISE - .05, RISE + .8) + .1 * ease(t, RISE + .5, ARMS), open: ease(t, ARMS, SHOCK - .1), jolt: el * (C.calm ? .4 : 1), tilt: .30 * ease(t, UP, UP + 9), drift: ease(t, ARMS, SHOCK), jaw: t < SHOCK ? .2 * ease(t, RISE, RISE + .4) : (.72 + .28 * l.bl) * (.86 + .14 * Math.sin(T * 9)) * ease(t, SHOCK, SHOCK + .12) }); }
     spark(t, T); swarm.step(t >= 99 || t >= BACK ? -1 : t - (GONE - 4), dt);
   }
-  return { room, music, step, camera(dt) { camera(dt); if (F.group.visible && G.visible) F.strands(); }, cine: () => !!cine, skip() { if (!cine || cine.t < 3 || cine.t >= BACK) return; if (sound) { sound.stop(); sound = null; } cine.t = BACK - .5; }, event(id) { if (id === 'hall') loose = true; }, seen: () => seen, load(v, n, taken) { seen = !!v; music.load(n, taken); }, loose: () => loose, state: () => cine && +cine.t.toFixed(2),
+  return { room, music, step, camera(dt) { camera(dt); if (F.group.visible && G.visible) F.strands(); }, cine: () => !!cine, now: () => cine ? cine.t : null, skip() { if (!cine || cine.t < 3 || cine.t >= BACK) return; if (sound) { sound.stop(); sound = null; } cine.t = BACK - .5; }, event(id) { if (id === 'hall') loose = true; }, seen: () => seen, load(v, n, taken) { seen = !!v; music.load(n, taken); }, loose: () => loose, state: () => cine && +cine.t.toFixed(2),
     at(t) { if (!cine) start(); if (sound) { sound.stop(); sound = null; } cine.t = t; } };
 }

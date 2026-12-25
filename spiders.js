@@ -76,7 +76,7 @@ const SPIDERS = (() => {
         if ((tick + i) % 7 === 0) { const e = .22, a = C.floorAt(q.x + Math.sin(q.a) * e, q.z + Math.cos(q.a) * e, q.y + .1), b = C.floorAt(q.x - Math.sin(q.a) * e, q.z - Math.cos(q.a) * e, q.y + .1); q.px = clamp((a - b) / (2 * e), -.8, .8); } q.pz += (Math.atan(q.px) - q.pz) * Math.min(1, dt * 6);
         q.s += (q.S - q.s) * Math.min(1, dt * (q.out > 0 ? 9 : 2.2)); q.k += go / q.s * 1.5; const c = Math.cos(q.pz), s = Math.sin(q.pz), fx = Math.sin(q.a), fz = Math.cos(q.a); put(F, i, q.x, q.y + .006, q.z, fx * c, s, fz * c, -fx * s, c, -fz * s, q.s); F.go.setXY(i, q.k % 1000, Math.min(1, q.v * 1.6)); q.lit = Math.max(0, (q.lit || 0) - dt * .4); F.go.setZ(i, q.lit * -.25);
       });
-      F.go.needsUpdate = F.mesh.instanceMatrix.needsUpdate = true; if (play && near > 3 && T > said) { said = T + .25 + Math.random() * 1.3; sound.patter(.05 + .05 * Math.min(1, near / 24), 3 + Math.random() * 7 | 0); }
+      F.go.needsUpdate = F.mesh.instanceMatrix.needsUpdate = true; if (snd.takes) snd.takes.bed('crawl', play && !over ? .42 * Math.min(1, near / 14) : 0, .8); if (play && near > 3 && T > said) { said = T + .25 + Math.random() * 1.3; sound.patter(.05 + .05 * Math.min(1, near / 24), 3 + Math.random() * 7 | 0); }
     }
     return { step, list: L, killed: () => killed, mesh: F.mesh, sound };
   }

@@ -61,7 +61,7 @@ function makeLevel5(C) {
   const ink = { t: ev.has('ink') ? 99 : -1, arm: 0, x: 0, z: 0 }, CUT = [1.5, 5.0, 11.2]; let cut = false;
   const inkRun = t => t < CUT[0] ? 0 : t < CUT[1] ? lerp(.03, .29, (t - CUT[0]) / (CUT[1] - CUT[0])) : t < CUT[2] ? lerp(.21, 1.0, (t - CUT[1]) / (CUT[2] - CUT[1])) : Math.min(1.7, 1 + (t - CUT[2]) * .05); // the wide picture starts a little earlier than the near one ended
   const lever = new THREE.Group(); { const b = new Batch(), I = k => ({ sky: 0, tint: [.17 * k, .18 * k, .19 * k] }); beam(b, [0, 0, 0], [0, .92, 0], .05, .04, 6, I(1)); beam(b, [0, .80, 0], [0, 1.10, 0], .066, .058, 7, I(2.1)); beam(b, [0, 1.09, 0], [0, 1.17, 0], .085, .06, 7, I(1.5)); beam(b, [-.09, 0, 0], [.09, 0, 0], .085, .085, 8, I(.8)); const m = new THREE.Mesh(b.geo(), MAT.cm); m.frustumCulled = false; lever.add(m); lever.position.set(...LEVER5); scene.add(lever); }
-  const push = { x: LEVER5[0], y: LEVER5[1] + .2, z: LEVER5[2], r: 2.1, on: () => low() && !ev.has('ink') && !cine, verb: () => 'Push the lever', act: () => C.emit('ink') };
+  const push = { x: LEVER5[0], y: LEVER5[1] + .2, z: LEVER5[2], r: 2.1, on: () => low() && !ev.has('ink') && !cine, verb: () => 'Push the lever', act: () => { C.cry(3); C.emit('ink'); } };
   function inkStep(dt, play) {
     if (ink.t >= 0 && ink.t < 99) { ink.t += dt; if (ink.t > 40) ink.t = 99; } const k = ink.t < 0 ? 0 : clamp(ink.t / .45); lever.rotation.x = lerp(.72, -.34, k * k * (3 - 2 * k)) + (ink.t > .4 && ink.t < 9 ? Math.sin(T * 47) * .025 : 0); lever.visible = low() && !cut;
     if (cine && cine.kind === 'cry') { P.x = ink.x; P.z = ink.z; P.vy = 0; } if (face) face.ink(ink.t < 0 ? 0 : inkRun(ink.t), T);
@@ -190,9 +190,11 @@ function makeLevel5(C) {
       cam.position.copy(to); cam.position.y += shake; cam.quaternion.setFromRotationMatrix(look.lookAt(to, at, v2.set(0, 1, 0))); U.uFar.value = 260; }
     if (c.t > c.sec) { cine = null; document.body.classList.remove('cine'); C.toast('Far above you, the stone is weeping.'); C.save(); } return true;
   }
+  TOGETHER.scene('ink', { can: () => !(cine && cine.kind === 'cry'), ok: low, at: [LEVER5[0], LEVER5[1], LEVER5[2] + 1.3], face: [LEVER5[0], LEVER5[2]], go(late) { ink.x = P.x; ink.z = P.z; ink.t = late; cine = { kind: 'cry', t: late, sec: CUT[2] + .25, k: 0 }; document.body.classList.add('cine'); } });
+  TOGETHER.scene('lid', { can: () => !C.calm && !over.busy(), ok: () => !low(), at: [HOLE.x, HOLE.y, HOLE.z + 5], face: [HOLE.x, HOLE.z], go: late => over.start(late) });
   let opened = -1; function momentStep(dt, play) {
     if (!play) return; if (C.portal() && low()) C.tip('up5', 'The way on is up in the valley. Fly out through the hole, or touch a Save Crystal.', 0); if (opened < 0) opened = C.seen('c-rise') ? 2 : 0; if (opened === 0) { opened = 1; } else if (opened === 1 && face && (cineT -= dt) < 0) { opened = 2; C.once('c-rise'); start('rise', 9); S.swell(9.5, .05, .4); }
-    if (RING5 && RING5.ring().length === 1 && !C.seen('c-eyes') && !low()) { const f = RING5.ring()[0]; if (f.hits < 3 && Math.hypot(P.x - f.x, P.z - f.z) < 11 && (eyeT += dt) > 2.6) { C.once('c-eyes'); start('eyes', 2.5);  } }
+    if (RING5 && RING5.ring().length === 1 && !C.seen('c-eyes') && !low()) { const f = RING5.ring()[0]; if (f.hits < 3 && Math.hypot(P.x - f.x, P.z - f.z) < 11 && (eyeT += dt) > 2.6) { C.once('c-eyes'); C.cry(2); start('eyes', 2.5);  } }
     if (RING5 && RING5.ring().length && !low() && P.z < -60 && snd.hushTune) snd.hushTune(12); // nothing plays over the chant
   }
   let cineT = .8, eyeT = 0;
@@ -220,7 +222,7 @@ function makeLevel5(C) {
   }
   return {
     uses: [pull, push, read, ...hops], ink, organ: () => organ, pipes: () => pipes, camera, sky, map, cine: () => !!cine || over.busy(), hold: () => over.busy(), skip: () => over.skip(), over, water, S, W, M, D, SV, hop, rings, isLow, start, take, statues, bell, seen,
-    event(id, quiet, who) { if (id[0] === 'q' && !quiet && !who && RING5 && !RING5.ring().length && RING5.openT() === 0) over.start(); if (id === 'ink') { if (quiet) ink.t = 99; else { ink.t = 0; ink.x = P.x; ink.z = P.z; S.pipes(who ? .5 : 1, who ? 1 : 0); if (!who && low()) { cine = { kind: 'cry', t: 0, sec: CUT[2] + .25, k: 0 }; document.body.classList.add('cine'); } } } else if (/^w\d+$/.test(id)) { if (quiet) WATER.y = isLow() ? CA.LO : CA.HI; else { ring(); C.save(); } } else if (/^c\d$/.test(id) && !quiet) { S.chime(.8); const s = SV[+id[1]]; if (s) C.toast(litN() > 1 ? 'The crystal remembers you. Touch it to travel.' : 'A Save Crystal. It remembers you.'); C.save(); } },
+    event(id, quiet, who) { if (id[0] === 'q' && !quiet && !who && RING5 && !RING5.ring().length && RING5.openT() === 0) C.answer('p6', 1.9); if (id[0] === 'q' && !quiet && !who && !C.calm && !low() && !C.me().fly && !C.me().air && RING5 && !RING5.ring().length && RING5.openT() === 0) { over.start(); TOGETHER.call('lid'); } if (id === 'ink') { if (quiet) ink.t = 99; else { ink.t = 0; ink.x = P.x; ink.z = P.z; S.pipes(who ? .5 : 1, who ? 1 : 0); if (!who && low()) { cine = { kind: 'cry', t: 0, sec: CUT[2] + .25, k: 0 }; document.body.classList.add('cine'); } if (who) TOGETHER.join('ink'); } } else if (/^w\d+$/.test(id)) { if (quiet) WATER.y = isLow() ? CA.LO : CA.HI; else { ring(); C.save(); } } else if (/^c\d$/.test(id) && !quiet) { S.chime(.8); const s = SV[+id[1]]; if (s) C.toast(litN() > 1 ? 'The crystal remembers you. Touch it to travel.' : 'A Save Crystal. It remembers you.'); C.save(); } },
     step(dt, t, play) { T = t; inkStep(dt, play); faceStep(dt); waterStep(dt); tollStep(dt, play); statueStep(dt, play); man(dt, play); deer(dt, play); crystalStep(dt, play); momentStep(dt, play); loftStep(dt, play); book.visible = low(); bell.visible = rope.visible = low(); },
     reflect(r) { if (own && !low()) own.draw(r); if (low() && !cut) { const h = C.hands(false); water.reflect(r, [wicks]); C.hands(h); } }
   };
