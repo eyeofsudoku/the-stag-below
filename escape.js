@@ -48,6 +48,8 @@ function makeGoo() {
   const g = new THREE.BufferGeometry(), A = (k, a, c) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, c)); A('position', p, 3); A('normal', nn, 3); A('uv', u, 2); A('q', q, 3); return { g, four, stamp };
 }
 
+// stain.mp3: what the three say to each other in Latin. Who speaks (0 talks, 1 wipes, 2 searches the ground), where the line begins, how long the words are, how long with their echo, the rest before the next one.
+const STAIN = [[0, .2, 1.96, 3.2, .8], [1, 3.67, 2.94, 4.05, .7], [2, 8, 1.58, 2.8, 1], [0, 11.07, 3.32, 4.48, .8], [1, 15.82, 1.32, 2.4, .55], [2, 18.49, 1.66, 2.68, 2.6], [0, 21.44, 1.71, 2.13, 0]];
 function makeEscape(C) {
   const { P, cam, scene, snd } = C, { x: X, w: W, y: DY, h: DH } = DOOR, FRONT = -38, POOL = [-1.6, -22.6], RED = [1.5, .36, .12];
   const goo = gooMat(), G = makeGoo(), floor = new THREE.Mesh(G.g, goo); floor.renderOrder = 1; scene.add(floor);
@@ -79,25 +81,43 @@ function makeEscape(C) {
   const show = v => who.forEach(f => { f.S.G.visible = v; });
 
   // away: shut, waiting until you are far enough off to be set up. wait: they stand there. run, shut, scream, still, over.
-  let st = null, t = 0, open = 0, swing = 0, shake = 0, voice = null, bang = [], knocks = 0, light = 0, watched = 0, wiped = 0; const dd = () => Math.hypot(P.x - X, P.z - FRONT, (P.y - DY) * .7);
+  let st = null, t = 0, open = 0, swing = 0, shake = 0, voice = null, bang = [], knocks = 0, light = 0, watched = 0, wiped = 0, hold = 0, startled = false; const dd = () => Math.hypot(P.x - X, P.z - FRONT, (P.y - DY) * .7);
   const ear = (x, z) => { const a = x - P.x, b = z - P.z, d = Math.hypot(a, b) || 1; return { pan: (a * Math.cos(P.yaw) - b * Math.sin(P.yaw)) / d * .75 * Math.min(1, d / 3), d }; };
   const loud = (d, near, far) => clamp(1 - (d - near) / (far - near)) ** 1.6;
   const go = (s) => { st = s; t = 0; };
-  function reset() { who.forEach(f => { f.d = f.v = f.k = f.up = 0; f.in = false; }); open = 1; watched = 0; go('wait'); who.forEach(f => place(f, 0, 0)); show(true); } // put in their places at once, or all three stand in the middle of the map until you are near
+  // Their talk: line after line, each from where the speaker is, thinner with distance. The last line of the file is for the moment they notice you.
+  const talk = (() => {
+    const box = document.getElementById('choir'), WORDS = TALE.stain; let buf = null, asked = false, next = 0, rest = .5, cur = null, shown = false;
+    const words = w => { if (!w && !shown) return; shown = !!w; if (w) SUBS.show(box, w); else SUBS.hide(box); };
+    function load() { const c = !asked && snd.ctx(); if (!c) return; asked = true; fetch('stain.mp3' + FRESH).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(a => c.A.decodeAudioData(a)).then(b => { buf = b; }).catch(e => console.warn('No recorded talk', e)); }
+    function place() { const p = who[cur.f].S.G.position, e = ear(p.x, p.z), t = cur.A.currentTime; cur.g.gain.setTargetAtTime(cur.k * loud(e.d, 3, 34), t, .06); cur.lp.frequency.setTargetAtTime(lerp(1500, 9000, clamp(1 - (e.d - 5) / 22)), t, .1); if (cur.p.pan) cur.p.pan.setTargetAtTime(e.pan, t, .06); return e.d; }
+    function quiet() { if (!cur) return; const t = cur.A.currentTime; cur.g.gain.cancelScheduledValues(t); cur.g.gain.setTargetAtTime(0, t, .03); cur.s.stop(t + .25); cur = null; words(null); }
+    function line(i, k) {
+      const c = buf && snd.ctx(); if (!c) return false; quiet(); snd.hushTune(9); const { A } = c, [f, a, sec, len] = STAIN[i], s = A.createBufferSource(), lp = A.createBiquadFilter(), g = A.createGain(), p = A.createStereoPanner ? A.createStereoPanner() : A.createGain(), w = A.createGain();
+      s.buffer = buf; lp.type = 'lowpass'; lp.Q.value = .4; g.gain.value = 0; w.gain.value = .1; s.connect(lp).connect(g).connect(p); p.connect(c.dry); p.connect(w).connect(c.wet); s.start(A.currentTime + .05, a, len); cur = { A, s, g, lp, p, f, k, t: 0, sec }; if (place() < 24) words(WORDS[i]); return true;
+    }
+    return { load, quiet, ready: () => !!buf, speaker: () => cur && cur.t < cur.sec ? cur.f : -1, state: () => [!!buf, next, cur ? cur.f : -1, shown], again() { next = 0; rest = .5; }, notice: () => line(6, .95),
+      // on: they are at work and you are near enough
+      step(dt, on) { if (cur) { cur.t += dt; place(); if (cur.t > cur.sec + .35) words(null); if (cur.t > cur.sec + 1) cur = null; } if (!on || (rest -= dt) > 0) return; if (line(next, .62)) { rest = STAIN[next][2] + STAIN[next][4]; next = (next + 1) % 6; } else rest = .5; } };
+  })();
+  function reset() { who.forEach(f => { f.d = f.v = f.k = f.up = 0; f.in = false; }); open = 1; watched = hold = 0; talk.again(); go('wait'); who.forEach(f => place(f, 0, 0)); show(true); } // put in their places at once, or all three stand in the middle of the map until you are near
   // the cloth on the wet stone, one soft rub for every round of the arm
   function work(dt) { wiped += dt; const len = MOVES.sec('wipe') / 4; if (wiped > len) { wiped %= len; const f = who[1], e = ear(f.S.G.position.x, f.S.G.position.z); snd.door('rub', .32 * loud(e.d, 2, 20), e.pan); } }
-  function start() { go('run'); snd.loadScreams(); snd.hushTune(60); C.crows(); const e = ear(...POOL); snd.door('breath', .5 * loud(e.d, 4, 30), e.pan); if (!C.ev.has('d')) C.emit('d'); }
+  function start() { go('run'); snd.loadScreams(); snd.hushTune(60); const e = ear(...POOL); startled = false; hold = talk.notice() ? 1.1 : 0; if (!hold) snd.door('breath', .5 * loud(e.d, 4, 30), e.pan); if (!C.ev.has('d')) C.emit('d'); }
   function place(f, dt, T) {
     const o = f.S.o, [x, z] = along(f, f.d), y = st === 'wait' || f.d < .05 ? groundH(x, z) : stepY(z), G = f.S.G, first = f.i === 0;
     // busy with the black stuff; when they notice you they straighten up first, and the kneeling one takes longest
     const h = MOVES.put(o, f.does, T / MOVES.sec(f.does) + f.i * .31); let hx = h[0], up = h[1], hz = h[2];
     if (st === 'run') { f.up = clamp((t - [.05, .3, .22][f.i]) / [.4, .75, .5][f.i]); const k = smooth(f.up), s = MOVES.put(o, 'stand', T / 6, { mix: k }); hx = lerp(hx, s[0], k); up = lerp(up, s[1], k); hz = lerp(hz, s[2], k);
       const look = k * (1 - f.k), a = Math.atan2(P.x - x, P.z - z) - f.home, n = Math.atan2(Math.sin(a), Math.cos(a)); if (look > .001) { o.chest.rotateY(clamp(n * .35, -.6, .6) * look); o.head.rotateY(clamp(n * .6, -1.25, 1.25) * look); } if (look > .4) f.S.face(1); }
+    { // whoever speaks looks at the next one, the others look at the speaker; those who bend down lift their heads for it
+      const s = talk.speaker(), o1 = who[s === f.i ? (s + 1) % N : Math.max(0, s)].S.G.position, a = Math.atan2(o1.x - x, o1.z - z) - f.home, n = Math.atan2(Math.sin(a), Math.cos(a)), e = Math.min(1, dt * 3.2); f.at = (f.at || 0) + ((st === 'wait' && s >= 0 ? n : f.at || 0) - (f.at || 0)) * e; f.eye = (f.eye || 0) + ((st === 'wait' && s >= 0 ? 1 : 0) - (f.eye || 0)) * e;
+      const k = f.eye * (1 - smooth(f.up)) * (1 - f.k); if (k > .002) { o.chest.rotateY(clamp(f.at * .25, -.4, .4) * k); o.head.rotateY(clamp(f.at * .6, -1.05, 1.05) * k); o.head.rotateX(((first ? 0 : -.38) + (s === f.i ? Math.sin(T * 5.3 + f.i) * .035 : 0)) * k); } }
     if (f.k > 0) { const i = f.i, amp = 1.17; up = lerp(up, MOVES.run(o, i, f.ph, amp, f.k), f.k); o.hip.rotateX(.13 * f.k); if (first && f.d > 9 && f.d < 15) o.head.rotateY(Math.sin(clamp((f.d - 9) / 6) * Math.PI) * -1.0); }
     hx *= 1 - f.k; hz *= 1 - f.k; const nx = along(f, f.d + .5), want = f.k > 0 && f.d < f.len.at(-1) - .3 ? Math.atan2(nx[0] - x, nx[1] - z) : f.k > 0 ? f.yaw : f.home; if (f.k > 0) { const a = Math.atan2(Math.sin(want - f.yaw), Math.cos(want - f.yaw)); f.yaw += a * Math.min(1, dt * 9); } else f.yaw = f.home;
     o.hip.position.y = f.hip + up; const c = Math.cos(f.yaw), s = Math.sin(f.yaw); G.position.set(x + (hx * c + hz * s) * f.tall, y, z + (hz * c - hx * s) * f.tall); G.rotation.y = f.yaw; f.S.sync();
   }
-  function runners(dt, T) { let last = 0; for (const f of who) { if (t > f.late) { f.k = Math.min(1, f.k + dt * 4.5); const gap = Math.hypot(P.x - f.S.G.position.x, P.z - f.S.G.position.z); f.v = Math.min(7.4 - f.i * .1 + 5 * clamp((7 - gap) / 5), f.v + dt * 17); /* always faster than you */ f.d = Math.min(f.len.at(-1), f.d + f.v * dt); const stride = MOVES.len(f.i) * 1.22, was = f.ph; f.ph += f.v * dt / stride; if (Math.floor(was * 2) !== Math.floor(f.ph * 2) && f.d < f.len.at(-1)) { const e = ear(f.S.G.position.x, f.S.G.position.z); snd.foot(.5 * loud(e.d, 2, 34), e.pan); } } place(f, dt, T); if (along(f, f.d)[1] < -40.9) last++; } return last === N; }
+  function runners(dt, T) { let last = 0; if (hold && Math.hypot(P.x - POOL[0], P.z - POOL[1]) < 5.5) hold = Math.min(hold, t); if (!startled && t >= hold) { startled = true; C.crows(); } for (const f of who) { if (t > f.late + hold) { f.k = Math.min(1, f.k + dt * 4.5); const gap = Math.hypot(P.x - f.S.G.position.x, P.z - f.S.G.position.z); f.v = Math.min(7.4 - f.i * .1 + 5 * clamp((7 - gap) / 5), f.v + dt * 17); /* always faster than you */ f.d = Math.min(f.len.at(-1), f.d + f.v * dt); const stride = MOVES.len(f.i) * 1.22, was = f.ph; f.ph += f.v * dt / stride; if (Math.floor(was * 2) !== Math.floor(f.ph * 2) && f.d < f.len.at(-1)) { const e = ear(f.S.G.position.x, f.S.G.position.z); snd.foot(.5 * loud(e.d, 2, 34), e.pan); } } place(f, dt, T); if (along(f, f.d)[1] < -40.9) last++; } return last === N; }
   const puff = () => dust.forEach(q => { q.t = 0; q.s.visible = true; });
 
   function step(dt, T, play) {
@@ -105,13 +125,15 @@ function makeEscape(C) {
     t += dt; const far = Math.hypot(P.x - POOL[0], P.z - POOL[1]), D = dd(), e = ear(X, FRONT);
     if (st === 'away') { if (far > 40) reset(); }
     else if (st === 'wait') {
-      if (far < 34) who.forEach(f => place(f, dt, T)); if (far < 45) snd.loadScreams();
+      if (far < 34) who.forEach(f => place(f, dt, T)); if (far < 45) { snd.loadScreams(); talk.load(); }
       const a = Math.atan2(POOL[0] - P.x, POOL[1] - P.z), face = Math.cos(a - (P.yaw + Math.PI)); // 1 when you look straight at them
-      if (play) { if (C.under() || P.z < -33 || D < 12) { show(false); open = 0; go('away'); } else if (P.y < 9 && (P.z < -10.2 && far < 9.2 && face > .6 || far < 7 || (watched += far < 12.5 && P.z < -10.2 && face > .85 ? dt : 0) > 6)) start(); if (play && far < 20) work(dt); }
-    } else if (st === 'run') { if (runners(dt, T) || t > 7) { if (!swing) swing = .001; } if (swing) { swing += dt; open = 1 - Math.min(1, swing / .3) ** 2.2; if (swing >= .3) { swing = 0; open = 0; shake = 1; snd.door('slam', 1.15 * loud(e.d, 3, 60), e.pan); puff(); show(false); bang = []; go('shut'); } } }
+      if (play) { if (C.under() || P.z < -33 || D < 12) { show(false); open = 0; go('away'); } else if (P.y < 9 && (P.z < -10.2 && far < 9.2 && face > .6 || far < 7 || (watched += far < 12.5 && P.z < -10.2 && face > .85 ? dt : 0) > (talk.ready() ? 18 : 6))) start(); /* time to listen, if you keep still */ if (play && far < 20) work(dt); }
+    } else if (st === 'run') { if (runners(dt, T) || t > 7 + hold) { if (!swing) swing = .001; } if (swing) { swing += dt; open = 1 - Math.min(1, swing / .3) ** 2.2; if (swing >= .3) { swing = 0; open = 0; shake = 1; snd.door('slam', 1.15 * loud(e.d, 3, 60), e.pan); puff(); show(false); bang = []; go('shut'); } } }
     else if (st === 'shut') { if (t > .95 && !knocks) { knocks = 1; snd.door('bar', .8 * loud(e.d, 2, 40), e.pan); } if (t > 3.1 && (snd.screamsReady() || t > 9)) { knocks = 0; voice = snd.wail(); bang = voice ? [1.4, 1.75, 2, 5.9, 6.2, 6.4, 9.4, 9.65, 9.85] : []; go('scream'); } }
     else if (st === 'scream') { const n = voice ? voice.sec : 1.5; if (voice) voice.set(.46 * Math.max(.05, loud(e.d, 3, 75)), lerp(620, 1900, clamp(1 - (e.d - 1.5) / 20))); while (bang.length && t > bang[0]) { bang.shift(); shake = .75; snd.door('bang', .36 * loud(e.d, 2, 45), e.pan); } if (t > n - .1) { if (voice) voice.stop(); voice = null; go('still'); } }
     else if (st === 'still') { snd.hushTune(12); if (t > 5.5 && !knocks && D < 17) { knocks = 1; t = 5.5; snd.door('knock', 1.5 * loud(e.d, 1.5, 26), e.pan); shake = .12; } if (knocks === 1 && t > 6.75) { knocks = 2; snd.door('knock', 1.6 * loud(e.d, 1.5, 26), e.pan); shake = .12; } if (knocks === 2 && t > 9) go('over'); if (t > 240 && !knocks) t = 6; } // the two knocks wait until you are there to hear them
+
+    talk.step(dt, play && st === 'wait' && far < 32 && !C.under() && P.y < 9); if (st === 'away') talk.quiet();
 
     shake = Math.max(0, shake - dt * 2.6); const j = Math.sin(T * 71) * shake * .02; leaves.forEach(l => { l.g.rotation.y = -l.s * (open * 1.72 + Math.abs(j)); }); if (voice) snd.hushTune(20);
     const alive = st === 'wait' || st === 'run' || st === 'shut' || st === 'scream', busy = st === 'scream' ? .55 + .45 * Math.sin(T * 17) * Math.sin(T * 6.1) : 1; light += ((alive ? 1 : 0) - light) * Math.min(1, dt * (st === 'still' ? 14 : 5)); glow.z = open > .1 ? -41.4 : -38.9; glow.y = open > .1 ? DY + 1.6 : DY + .3; glow.r = open > .1 ? 10 : 4.5; glow.g = light * busy * (open > .1 ? 1.2 : .7); slit.visible = seam.visible = open < .05 && light > .02; slit.material.opacity = light * busy * .9;
@@ -119,5 +141,5 @@ function makeEscape(C) {
   }
   LV.event = (id, quiet) => { if (id === 'd' && !quiet && st === 'wait' && Math.hypot(P.x - POOL[0], P.z - POOL[1]) < 32) start(); }; // the other player set it off, and you are near enough to see it
   const uses = [{ x: X, y: DY + 1, z: FRONT + .3, r: 2.4, on: () => open < .05 && st !== 'wait' && st !== 'away', verb: () => 'Try the door', act() { shake = .3; snd.door('knock', .35, 0); C.toast(st === 'over' ? 'Barred from inside. It is quiet now.' : 'Barred from inside.'); } }];
-  return { step, uses, state: () => [st, +t.toFixed(2), +open.toFixed(2)], who };
+  return { step, uses, talk: talk.state, state: () => [st, +t.toFixed(2), +open.toFixed(2)], who };
 }

@@ -1,7 +1,7 @@
 // levels.js: a row of buttons in the menu that go straight to each level. Every level keeps its save.
 // index.html loads it before menu-song.js, so that these buttons work even before the menu has been woken by a click.
 {
-  const row = document.createElement('div'), css = document.createElement('style'), COUNT = 7; row.id = 'levels'; row.className = 'row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Go straight to a level');
+  const row = document.createElement('div'), css = document.createElement('style'), COUNT = 8; row.id = 'levels'; row.className = 'row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Go straight to a level');
   css.textContent = '#levels button{padding:8px 13px}#levels [aria-current]{background:var(--moss);border-color:var(--moss);color:#12180f;font-weight:700}#menu.wait #panel>#levels{display:flex!important;margin-top:18px}'; document.head.append(css);
   for (let n = 1; n <= COUNT; n++) { const b = document.createElement('button'); b.textContent = 'Level ' + n; b.dataset.n = n; row.append(b); }
   document.getElementById('go').parentNode.after(row);
