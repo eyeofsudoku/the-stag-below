@@ -27,10 +27,10 @@ const RIDE7 = (() => {
 #ride7 #r7-tip{position:fixed;left:0;right:0;top:12%;text-align:center;padding:0 16px;font:400 clamp(20px,2.8vw,28px)/1.25 Metamorphous,Georgia,serif;text-shadow:0 2px 0 #000,0 0 14px #000;opacity:0;transition:opacity .8s;pointer-events:none}
 #ride7 #r7-tip.on{opacity:1}
 #ride7 #r7-hint{position:fixed;left:50%;bottom:27%;transform:translateX(-50%);padding:5px 14px 5px 8px;background:#0d140fd9;border:1px solid #6d7b66;white-space:nowrap;pointer-events:none}
-#ride7 #r7-hint::before{content:"E";margin-right:9px;padding:0 8px;background:var(--ink);color:#12180f;font-weight:700}
+#ride7 #r7-hint::before{content:"E";display:inline-block;margin-right:9px;padding:0 8px;background:var(--ink);color:#12180f;font-weight:700}
 #ride7 #r7-jump{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);min-width:120px;min-height:64px;touch-action:none}
 #ride7 #r7-pz{position:fixed;right:14px;top:14px;display:none}
-@media(pointer:coarse){#ride7 #r7-pz{display:block}#ride7 #r7-hint::before{content:"Tap"}}
+@media(pointer:coarse){#ride7 #r7-pz{display:block}#ride7 #r7-hint{padding:5px 14px}#ride7 #r7-hint::before{content:none}}
 #ride7 #r7-end{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;background:#000}
 #ride7 #r7-end p{margin:0}`;
   function build() { if (built) return; built = true; const st = document.createElement('style'); st.textContent = css; document.head.append(st); box = document.createElement('div'); box.id = 'ride7'; box.innerHTML = '<canvas id="r7-view" tabindex="0" aria-label="3D view of the ride. A and D steer the horse."></canvas><div id="r7-sub" aria-live="polite"><div id="r7-la"></div><div id="r7-en"></div></div><div id="r7-tip" role="status"></div><div id="r7-hint" hidden></div><i id="r7-ek" hidden></i><button id="r7-pz">Pause</button><button id="r7-jump" hidden>Jump</button><div id="r7-menu" hidden><div id="r7-panel"><h1>The ride</h1><div class="row"><button id="r7-go" class="big">Go on</button><button id="r7-again" hidden>From the gate</button></div><label class="lab">Sound<br><input id="r7-vol" type="range" min="0" max="100" value="80"></label><div class="row"><button id="r7-pixels" aria-pressed="false">Pixel look</button></div><div class="row" id="r7-jumps" hidden></div></div></div><div id="r7-end" hidden><button id="r7-end-ride"></button><button id="r7-end-again"></button></div>'; document.body.append(box); world(host); }
