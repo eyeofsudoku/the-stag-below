@@ -3,7 +3,7 @@
 // It plays until the player walks in, then fades. It does not come back when the game is paused.
 // When the page loads again on the way (from one level to the next, or while two players connect) the menu opens at once,
 // and the song begins as soon as the browser allows it. A refresh is no such way: it begins like a first visit.
-let onTheWay = false; try { onTheWay = !!(sessionStorage.getItem('the-stag-below-walking') || sessionStorage.getItem('the-stag-below-duo')); sessionStorage.removeItem('the-stag-below-walking'); } catch (e) {}
+let onTheWay = false; try { onTheWay = !sessionStorage.getItem('the-stag-below-new-first') && !!(sessionStorage.getItem('the-stag-below-walking') || sessionStorage.getItem('the-stag-below-duo')); sessionStorage.removeItem('the-stag-below-walking'); } catch (e) {}
 {
   const $ = i => document.getElementById(i), menu = $('menu'), LOOP = [.5, 67.7], LEN = LOOP[1] - LOOP[0], WORDS = [[9.6,11.94,"Nox est longa","the night is long"],[12.0,14.34,"silva tacet","the forest is silent"],[14.4,16.74,"ventus dormit","the wind is asleep"],[16.8,19.14,"luna pallet","the moon is pale"],[19.2,21.54,"Nox est longa","the night is long"],[21.6,23.94,"silva tacet","the forest is silent"],[24.0,26.34,"ventus dormit","the wind is asleep"],[26.4,28.74,"luna pallet","the moon is pale"],[28.8,31.14,"No, no, no"],[31.2,33.54,"No, no, no"],[33.6,35.94,"No, no, no"],[36.0,38.34,"Amen"],[38.4,40.74,"Voca me","call me"],[40.8,43.14,"sub silvam","beneath the forest"],[43.2,45.54,"in noctem","into the night"],[45.6,47.94,"Amen"],[48.0,50.34,"No, no, no"],[50.4,52.74,"No, no, no"],[52.8,55.14,"No, no, no"],[55.2,57.54,"Amen"],[57.6,59.94,"Voca me","call me"],[60.0,62.34,"sub silvam","beneath the forest"],[62.4,64.74,"in noctem","into the night"],[64.8,67.14,"Amen"]];
   const css = document.createElement('style'); css.textContent = `
@@ -15,9 +15,9 @@ let onTheWay = false; try { onTheWay = !!(sessionStorage.getItem('the-stag-below
   const wake = document.createElement('button'); wake.id = 'wake'; wake.textContent = document.documentElement.classList.contains('thumb') ? 'Tap to begin' : 'Click, or press any key'; if (!onTheWay) { $('title').after(wake); menu.classList.add('wait'); }
   const AC = window.AudioContext || window.webkitAudioContext, file = fetch('menu-song.mp3' + FRESH).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
   let A = null, out = null, t0 = 0, over = false, now = null;
-  window.MENU_SONG = { caw: n => { round = n; caw(); }, time: () => A && t0 && !over ? Math.max(0, A.currentTime - t0) : -1 }; // where the song is, for menu-scene.js; -1 while there is none
-  const want = () => over || document.hidden || $('tune').getAttribute('aria-pressed') === 'false' ? 0 : $('vol').value / 100;
-  const level = s => { if (out) out.gain.setTargetAtTime(want(), A.currentTime, s); };
+  window.MENU_SONG = { caw: n => { round = n; caw(); }, level: () => level(.4), time: () => A && t0 && !over ? Math.max(0, A.currentTime - t0) : -1 }; // where the song is, for menu-scene.js; -1 while there is none
+  const want = () => over || window.FILM_ON || document.hidden || $('tune').getAttribute('aria-pressed') === 'false' ? 0 : $('vol').value / 100;
+  const level = s => { if (out) out.gain.setTargetAtTime(want(), A.currentTime, window.FILM_ON ? .12 : s); };
   let crow = null, round = 0; const RAVEN = [[19.28, .56], [19.98, .65], [21.41, .55]]; fetch('wild.mp3' + FRESH).then(r => r.ok ? r.arrayBuffer() : null).then(a => { crow = a; }).catch(() => {});
   const caw = async () => { try { if (crow && !crow.duration) crow = await A.decodeAudioData(crow); } catch (e) { crow = null; } if (!crow || over || !out) return; const s = A.createBufferSource(), g = A.createGain(), p = A.createStereoPanner(); s.buffer = crow; g.gain.value = .5; p.pan.value = round % 4 ? -.5 : .5; s.connect(g).connect(p).connect(out); s.start(0, ...RAVEN[(round / 2 | 0) % 3]); };
   const show = w => { if (w === now) return; now = w; if (w) { la.textContent = w[2]; en.textContent = w[3] || ''; } box.classList.toggle('on', !!w); };
