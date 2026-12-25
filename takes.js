@@ -2,7 +2,8 @@
 // Until a file is there, or if it does not load, the older sound made in the browser plays instead.
 const TAKES = { // which levels, and for a loop its length in seconds (each file has .2 s more at both ends)
   wind: { in: [1, 2, 3, 4, 5, 6], loop: 28.5 }, rain: { in: [2, 3, 4], loop: 18.5795 }, fire: { in: [4, 6], loop: 18.5795 },
-  thunder: { in: [4] }, scream: { in: [4, 5] }, laugh: { in: [2, 3, 4] }, dying: { in: [2, 3, 4] }, crying: { in: [2] }, bell: { in: [5] }
+  thunder: { in: [4] }, scream: { in: [4, 5] }, laugh: { in: [2, 3, 4] }, dying: { in: [2, 3, 4] }, crying: { in: [2] }, bell: { in: [5] },
+  mark: { in: [4] }, opening: { in: [1, 2, 3, 4, 5, 6, 7] }, refill: { in: [2, 3, 4, 5, 6] }, bite: { in: [2, 3, 4] }, singe: { in: [2, 3, 4, 5, 6] }, knock: { in: [1, 2, 3, 4, 5, 6, 7] }, crawl: { in: [2], loop: 8.2 }
 };
 // q: { A, dry, wet, bed, level, fresh }
 function makeTakes(q) {

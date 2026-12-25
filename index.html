@@ -45,7 +45,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--moss)}
 <dl id="keys"><dt>W A S D</dt><dd>walk (arrow keys walk and turn)</dd><dt>Mouse</dt><dd>look around</dd><dt>Shift, Space</dt><dd>run, jump</dd><dt>E</dt><dd>pick up, or gather from the ground</dd><dt>I, M</dt><dd>bag, map</dd><dt>4 to 9</dt><dd>magic</dd><dt>Click, Q</dt><dd>shoot blue energy (from level 3)</dd><dt>F</dt><dd>lantern</dd><dt>1, 2, 3</dt><dd>change the light</dd><dt>Esc</dt><dd>pause</dd></dl>
 <span class="lab">Light</span>
 <div class="row" id="moods"><button data-m="0">Morning fog</button><button data-m="1">Green dusk</button><button data-m="2">Moonlight</button></div>
-<div class="row"><button id="pixels" aria-pressed="false">Pixel look</button><button id="feet" aria-pressed="true">Footsteps</button><button id="tune" aria-pressed="true">Melodies</button><button id="tips" aria-pressed="true" title="Short help the first time you meet something. Off and on again shows every tip once more.">Tips</button></div>
+<div class="row"><button id="pixels" aria-pressed="false">Pixel look</button><button id="feet" aria-pressed="true">Footsteps</button><button id="tune" aria-pressed="true">Melodies</button><button id="tips" aria-pressed="true" title="Short help the first time you meet something. Off and on again shows every tip once more.">Tips</button><button id="full" aria-pressed="true" hidden>Full screen</button></div>
 <div class="two"><label class="lab">Sound<input id="vol" type="range" min="0" max="100" value="70"></label><label class="lab">Look speed<input id="sens" type="range" min="20" max="250" value="100"></label></div>
 <p id="found" style="margin-top:14px"></p>
 <details id="duo" hidden><summary>Play together</summary>
@@ -135,7 +135,7 @@ img{image-rendering:pixelated}#toast img{width:30px;height:30px}
 <div id="touch"><div id="stick"><div id="nub"></div></div><div id="tb"><button id="ts" hidden>Shoot</button><button id="te">Take</button><button id="tl">Lantern</button><button id="tj">Jump</button></div><div id="tp"><button id="tm">Map</button> <button id="ti">Bag</button> <button id="tpp">Pause</button></div></div>
 <script>
 // Every update carries a new number (stamp.sh), and every file is asked for by it, so a browser never mixes old files with new ones.
-const VERSION = '261225113312', FRESH = /\.github\.io$/.test(location.hostname) ? '?v=' + VERSION : '';
+const VERSION = '261225120137', FRESH = /\.github\.io$/.test(location.hostname) ? '?v=' + VERSION : '';
 if (FRESH) fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { // an old copy of this page: fetch the new one, once, unless someone is already walking
   t = t.trim(); if (!t || t === VERSION || sessionStorage.getItem('the-stag-below-asked') === t || document.getElementById('menu').hidden) return;
   sessionStorage.setItem('the-stag-below-asked', t); return fetch(location.href, { cache: 'reload' }).then(() => { if (!document.getElementById('menu').hidden) location.reload(); });

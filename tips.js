@@ -4,7 +4,7 @@ const TIP_CARDS = {
   walk: ['Walking', '[W] [A] [S] [D] walk, the mouse looks around. [Shift] runs, [Space] jumps.', 'Your left thumb walks, your right thumb looks around.'],
   hide: ['Things are hidden here', 'Look for loose stones, urns, leaf piles and hollow logs. Step close and press [E].', 'Look for loose stones, urns, leaf piles and hollow logs. Step close and tap Take.'],
   goal: ['The way out', 'Find every location and most of the hidden items, and a portal opens. [M] shows the map, [I] opens your bag.', 'Find every location and most of the hidden items, and a portal opens. The buttons at the top show the map and your bag.'],
-  lamp: ['Too dark?', '[F] turns your lantern on and off.', 'Tap Lantern to turn your light on and off.'],
+  lantern: ['Your lantern is lit', 'It is very dark here. [F] turns the lantern off, and on again.', 'It is very dark here. Tap Lantern to turn it off, and on again.'],
   magic: ['A magic is ready', 'Press [#] for *. A sign at the bottom lights up when you carry all that its magic needs.', 'Tap the glowing sign at the top for *. A sign lights up when you carry all that its magic needs.'],
   fly: ['You can fly', 'Look where you want to go and walk. [Space] takes you higher. Land before the time runs out.', 'Look where you want to go and walk. Jump takes you higher. Land before the time runs out.'],
   seal: ['A burning sigil', 'It keeps the way shut. The magic Ember touch burns it away. Your bag [I] shows what you need for it.', 'It keeps the way shut. The magic Ember touch burns it away. Your bag shows what you need for it.'],
@@ -19,7 +19,7 @@ const TIP_CARDS = {
 };
 const TIP_NOW = ['shoot', 'pack', 'call', 'portal']; // these cannot wait for the card before them
 function makeTips(C) {
-  const KEY = 'the-stag-below-' + (window.NEW_PLAYER ? 'new-' : '') + 'tips', $ = i => document.getElementById(i), box = $('tip'), sw = $('tips'), seen = new Set(), queue = []; let on = true, now = null, t = 0, gap = 0, walked = 0, dark = 0, poll = 0, known = false;
+  const KEY = 'the-stag-below-' + (window.NEW_PLAYER ? 'new-' : '') + 'tips', $ = i => document.getElementById(i), box = $('tip'), sw = $('tips'), seen = new Set(), queue = []; let on = true, now = null, t = 0, gap = 0, walked = 0, poll = 0, known = false;
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { known = true; on = s.on !== 0; for (const k of s.seen || []) seen.add(k); } } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ on: on ? 1 : 0, seen: [...seen] })); } catch (e) {} };
   const close = () => { now = null; gap = 2; box.hidden = true; }, paint = () => sw.setAttribute('aria-pressed', on);
@@ -38,11 +38,11 @@ function makeTips(C) {
   sw.addEventListener('click', () => { on = !on; seen.clear(); queue.length = 0; if (now) close(); save(); paint(); }); paint();
   return { show, will: k => on && !seen.has(k), on: () => on, now: () => now && now.k, seen, close,
     // Someone who has already come a long way does not need the first steps explained.
-    old() { if (!known) { for (const k of ['walk', 'hide', 'goal', 'lamp', 'magic', 'fly', 'seal']) seen.add(k); save(); } },
+    old() { if (!known) { for (const k of ['walk', 'hide', 'goal', 'magic', 'fly', 'seal']) seen.add(k); save(); } },
     step(dt, s) { // s: what the player is doing right now
-      if (s.held) return; walked += dt; dark = s.dark ? dark + dt : 0;
+      if (s.held) return; walked += dt;
       if (now) { t += dt; if (t > now.long) close(); } else if ((gap -= dt) <= 0 && queue.length) open(queue.shift());
       if (!on || (poll -= dt) > 0) return; poll = .3;
-      if (walked > 4) show('walk'); if (walked > 9) show('hide'); if (walked > 45 && s.places) show('goal'); if (dark > 1.5) show('lamp'); if (walked > 12 && s.fountain) show('fountain'); if (s.crystal) show('crystal'); if (s.portal) show('portal'); if (s.two) show('duo');
+      if (walked > 4) show('walk'); if (walked > 9) show('hide'); if (walked > 45 && s.places) show('goal'); if (walked > 12 && s.fountain) show('fountain'); if (s.crystal) show('crystal'); if (s.portal) show('portal'); if (s.two) show('duo');
     } };
 }

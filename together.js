@@ -28,7 +28,7 @@ function makeTogether(C) {
       if (noteT > 0 && (noteT -= dt) <= 0) note.classList.remove('on'); if (slide >= 0) { slide += dt; move(ease(Math.min(1, slide / SLIDE))); }
       if (!next || !play) return; const n = next, q = n.q; if (q.load) q.load(); if (busy) return; if (!q.can()) { drop(); return; }
       if (!n.told) { n.told = now(); note.textContent = `${C.name()} saw something`; note.classList.add('on'); noteT = NOTICE + SLIDE + 1.1; C.chime(); return; }
-      const w = now() - n.told; if (w < NOTICE || q.ready && !q.ready() && w < 9) return; const late = now() - n.t0; next = null; turn(); stand(q); q.go(late < 6 ? late : 0); C.rest();
+      const w = now() - n.told; if (w < NOTICE || q.ready && !q.ready() && w < 9) return; next = null; turn(); stand(q); const late = now() - n.t0; q.go(late < 6 ? late : 0); C.rest();
     },
     state: () => [next && next.id, slide, noteT]
   };

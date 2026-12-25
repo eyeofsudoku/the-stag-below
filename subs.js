@@ -2,13 +2,13 @@
 // Spoken words: the plain, legible font (#line). Latin: the font of the title, with its meaning in the plain font below (#choir).
 // Never more than two lines; a longer phrase is cut where one would breathe, the shorter part above. Nothing vanishes before it can be read.
 const SUBS = (() => {
-  const ONE = 20, MAX = 42, LEAST = 1.15, timers = new Map();
-  const before = /^(and|or|but|so|because|that|which|who|when|where|while|if|as|than|to|in|on|at|of|for|from|with|without|into|under|behind|before|after|like|until|this|et|in|sub)$/i, never = /^(a|an|the|my|your|his|her|its|our|their|i|you|he|she|we|they|it|to|of|in|on|at|for|with|and|or|but|no|not|this|that|is|are|was|i'm|don't|in|sub|et)$/i;
+  const ONE = 20, WHOLE = 28, MAX = 42, LEAST = 1.15, timers = new Map();
+  const before = /^(and|or|but|so|because|that|which|who|when|where|while|if|as|than|to|in|on|at|of|for|from|with|without|into|under|behind|before|after|like|until|this|et|in|sub)$/i, never = /^(a|an|the|my|your|his|her|its|our|their|i|you|he|she|we|they|it|to|of|in|on|at|for|with|into|onto|from|than|and|or|but|no|not|this|that|is|are|was|i'm|don't|in|sub|et)$/i;
   // One phrase in one line or in two well balanced ones.
   function lines(text) {
-    text = text.trim(); if (text.length <= ONE) return [text]; const w = text.split(/\s+/); let best = null, top = 1e9;
-    for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), end = w[i - 1], stop = /[.!?…:]["”']?$/.test(end) ? 14 : /[,;]$/.test(end) ? 8 : 0; let s = Math.abs(a.length - b.length) + (a.length > b.length ? 2 : 0) - stop - (before.test(w[i]) ? 5 : 0) + (!stop && never.test(end) ? 12 : 0); for (const q of [a, b]) if (q.length > MAX) s += 60 + q.length - MAX; if (s < top) { top = s; best = [a, b]; } }
-    return best || [text];
+    text = text.trim(); if (text.length <= ONE) return [text]; const w = text.split(/\s+/); let best = null, top = 1e9, breath = false;
+    for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), end = w[i - 1], stop = /[.!?…:]["”']?$/.test(end) ? 14 : /[,;]$/.test(end) ? 8 : 0; let s = Math.abs(a.length - b.length) + (a.length > b.length ? 2 : 0) - stop - (before.test(w[i]) ? 5 : 0) + (!stop && never.test(end) ? 12 : 0); for (const q of [a, b]) if (q.length > MAX) s += 60 + q.length - MAX; if (s < top) { top = s; best = [a, b]; breath = !!stop || before.test(w[i]); } }
+    return best && (breath || text.length > WHOLE) ? best : [text]; // a short sentence without a place to breathe stays whole
   }
   // A long speech in parts of at most two lines each: [[text, seconds], ...], the time shared out by length.
   function parts(text, sec) {
