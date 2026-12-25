@@ -83,7 +83,7 @@ function makeEscape(C) {
   const ear = (x, z) => { const a = x - P.x, b = z - P.z, d = Math.hypot(a, b) || 1; return { pan: (a * Math.cos(P.yaw) - b * Math.sin(P.yaw)) / d * .75 * Math.min(1, d / 3), d }; };
   const loud = (d, near, far) => clamp(1 - (d - near) / (far - near)) ** 1.6;
   const go = (s) => { st = s; t = 0; };
-  function reset() { who.forEach(f => { f.d = f.v = f.k = f.up = 0; f.in = false; }); show(true); open = 1; watched = 0; go('wait'); }
+  function reset() { who.forEach(f => { f.d = f.v = f.k = f.up = 0; f.in = false; }); open = 1; watched = 0; go('wait'); who.forEach(f => place(f, 0, 0)); show(true); } // put in their places at once, or all three stand in the middle of the map until you are near
   // the cloth on the wet stone, one soft rub for every round of the arm
   function work(dt) { wiped += dt; const len = MOVES.sec('wipe') / 4; if (wiped > len) { wiped %= len; const f = who[1], e = ear(f.S.G.position.x, f.S.G.position.z); snd.door('rub', .32 * loud(e.d, 2, 20), e.pan); } }
   function start() { go('run'); snd.loadScreams(); snd.hushTune(60); C.crows(); const e = ear(...POOL); snd.door('breath', .5 * loud(e.d, 4, 30), e.pan); if (!C.ev.has('d')) C.emit('d'); }
