@@ -47,14 +47,14 @@ body:has(#menu:not([hidden])) :is(#place,#pz,#th-pz,#pad){display:none!important
 <div id="menu"><div id="panel">
 <h1 id="title">The Stag Below</h1>
 <p id="intro">Something was built in this forest, and then it was left alone. Follow the path, or don't.</p>
-<div class="row"><button id="go" disabled>Growing the forest…</button><button id="rite-go" hidden>Open the magic map</button><button id="unstick" hidden>I'm stuck, take me to the path</button></div>
+<div class="row"><button id="go" disabled>Growing the forest…</button><button id="rite-go" hidden>Open the magic map</button><button id="full" aria-pressed="false" hidden>Full screen</button><button id="unstick" hidden>I'm stuck, take me to the path</button></div>
 <p id="found"></p>
 <details><summary>How to play</summary>
-<dl id="keys"><dt>W A S D</dt><dd>walk (arrow keys walk and turn)</dd><dt>Mouse</dt><dd>look around</dd><dt>Shift, Space</dt><dd>run, jump</dd><dt>E</dt><dd>pick up, or gather from the ground</dd><dt>I, M</dt><dd>bag, map</dd><dt>4 to 9</dt><dd>magic</dd><dt>Click, Q</dt><dd>shoot blue energy (from level 3)</dd><dt>F</dt><dd>lantern</dd><dt>Esc</dt><dd>pause</dd></dl>
+<dl id="keys"><dt>W A S D</dt><dd>walk (arrow keys walk and turn)</dd><dt>Mouse</dt><dd>look around</dd><dt>Shift, Space</dt><dd>run, jump</dd><dt>E</dt><dd>pick up, or gather from the ground</dd><dt>I, M</dt><dd>bag, map</dd><dt>4 to 9</dt><dd>magic</dd><dt>Click, Q</dt><dd>shoot blue energy (from level 3)</dd><dt>F</dt><dd>lantern</dd><dt>Esc</dt><dd>pause, and your cursor is back</dd></dl>
 <dl id="thumbs"><dt>Left thumb</dt><dd>walk</dd><dt>Right thumb</dt><dd>look around</dd><dt>Buttons</dt><dd>they appear on the screen when you need them</dd></dl>
 </details>
 <details><summary>Settings</summary>
-<div class="row"><button id="pixels" aria-pressed="false">Pixel look</button><button id="feet" aria-pressed="true">Footsteps</button><button id="tune" aria-pressed="true">Melodies</button><button id="tips" aria-pressed="true" title="Short help the first time you meet something. Off and on again shows every tip once more.">Tips</button><button id="full" aria-pressed="true" hidden>Full screen</button></div>
+<div class="row"><button id="pixels" aria-pressed="false">Pixel look</button><button id="feet" aria-pressed="true">Footsteps</button><button id="tune" aria-pressed="true">Melodies</button><button id="tips" aria-pressed="true" title="Short help the first time you meet something. Off and on again shows every tip once more.">Tips</button></div>
 <div class="two"><label class="lab">Sound<input id="vol" type="range" min="0" max="100" value="70"></label><label class="lab">Look speed<input id="sens" type="range" min="20" max="250" value="100"></label></div>
 <div class="row"><button id="t-reset">Start level over</button><button id="zero" aria-expanded="false" aria-controls="zero-ask">Start the whole game over</button></div>
 <div id="zero-ask" role="group" aria-labelledby="zero-q" hidden><p id="zero-q">Erase all levels, your bag and everything you found? The game starts from zero. This can't be undone.</p><div class="row"><button id="zero-yes">Yes, erase everything</button><button id="zero-no">No, keep it</button></div></div>
@@ -151,7 +151,7 @@ img{image-rendering:pixelated}#toast img{width:30px;height:30px}
 <div id="touch"><div id="stick"><div id="nub"></div></div><div id="tb"><button id="ts" hidden>Shoot</button><button id="te">Take</button><button id="tl">Lantern</button><button id="tj">Jump</button></div><div id="tp"><button id="tm">Map</button> <button id="ti">Bag</button> <button id="tpp">Pause</button></div></div>
 <script>
 // Every update carries a new number (stamp.sh), and every file is asked for by it, so a browser never mixes old files with new ones.
-const VERSION = '261225221554', FRESH = /\.github\.io$/.test(location.hostname) ? '?v=' + VERSION : '';
+const VERSION = '261225224029', FRESH = /\.github\.io$/.test(location.hostname) ? '?v=' + VERSION : '';
 if (FRESH) fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { // an old copy of this page: fetch the new one, once, unless someone is already walking
   t = t.trim(); if (!t || t === VERSION || sessionStorage.getItem('the-stag-below-asked') === t || document.getElementById('menu').hidden) return;
   sessionStorage.setItem('the-stag-below-asked', t); return fetch(location.href, { cache: 'reload' }).then(() => { if (!document.getElementById('menu').hidden) location.reload(); });
@@ -159,6 +159,9 @@ if (FRESH) fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text()
 // A phone or tablet without a mouse: the menu speaks of thumbs, not of keys.
 if (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-hover:hover)').matches) document.documentElement.classList.add('thumb');
 { const a = document.getElementById('admin'), k = 'the-stag-below-admin'; try { a.open = !!sessionStorage.getItem(k); a.addEventListener('toggle', () => { if (a.open) sessionStorage.setItem(k, 1); else sessionStorage.removeItem(k); }); } catch (e) {} } // stays open while levels are tested, until the page is closed
+// The game is played in the window. Full screen is a choice in the menu, and it comes at once.
+try { if (localStorage.getItem('the-stag-below-full') !== '1') localStorage.setItem('the-stag-below-full', '0'); } catch (e) {}
+document.getElementById('full').addEventListener('click', e => { const el = document.documentElement; setTimeout(() => { if (e.target.getAttribute('aria-pressed') === 'true' && !document.fullscreenElement) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); }); });
 document.write('<script src="phone-sound.js' + FRESH + '"><\/script>');
 document.write('<script src="levels.js' + FRESH + '"><\/script>');
 document.write('<script src="zero.js' + FRESH + '"><\/script>');

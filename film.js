@@ -8,7 +8,7 @@
   const seen = () => { saw = true; again.hidden = false; try { localStorage.setItem(KEY, 1); } catch (e) {} };
   const hero = () => { try { return +localStorage.getItem('the-stag-below-hero') === 1 ? 'rook' : 'wren'; } catch (e) { return 'wren'; } };
   const css = document.createElement('style'); css.textContent = `
-#film{position:fixed;inset:0;z-index:9;background:#000;opacity:1;transition:opacity .9s;cursor:none}#film.end{opacity:0;pointer-events:none}
+#film{position:fixed;inset:0;z-index:9;background:#000;opacity:1;transition:opacity .9s}#film.still{cursor:none}#film.end{opacity:0;pointer-events:none}
 #film video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 @media(min-aspect-ratio:21/10),(max-aspect-ratio:13/10){#film video{object-fit:contain}}
 #film p{position:absolute;right:26px;bottom:20px;margin:0;font-size:18px;color:#e6e4d3;text-shadow:0 1px 3px #000,0 0 8px #000;opacity:0;transition:opacity .3s}#film p.on{opacity:1}
@@ -44,6 +44,7 @@
     // The first key or click only asks, so that nobody loses the film by accident.
     const skip = e => { if (/^(Shift|Control|Alt|Meta|Tab|Audio|F\d)/.test(e.key || '')) return; e.preventDefault(); e.stopPropagation(); if (e.repeat) return; if (v.src && v.paused && !v.ended) { if (e.type === 'keydown') resume(); return; } // a stopped film goes on; for a finger or the mouse the click below does it, because phones allow it only there
       if (performance.now() - asked < 3500) { end(false); return; } asked = performance.now(); tell(e.type === 'keydown' ? 'Press again to skip the film' : e.pointerType === 'mouse' ? 'Click again to skip the film' : 'Tap again to skip the film', 3500); };
+    let rest = 0; const stir = () => { box.classList.remove('still'); clearTimeout(rest); rest = setTimeout(() => box.classList.add('still'), 2500); }; box.addEventListener('pointermove', stir); stir(); // the cursor only hides while the mouse rests
     const resume = () => { v.play().catch(() => tell(CLICK + ' to start the film')); }, click = e => { if (over) return; e.preventDefault(); e.stopPropagation(); if (v.src && v.paused && !v.ended) resume(); };
     const sleep = () => { if (document.hidden) v.pause(); else if (!over && v.src) v.play().catch(() => {}); };
     const tick = setInterval(() => { if (!v.src && performance.now() - asked > 3500) tell(`The film is loading, ${Math.round(part * 100)} %`); }, 300);
@@ -54,7 +55,7 @@
     load(hero()).then(url => { if (over) return; if (!url) { end(false); return; } note.classList.remove('on'); v.src = url; resume(); });
   }
 
-  function walkIn(how) { const first = fresh(); walked = true; seen(); GAME.film.lock(); menu.hidden = true; // the mouse is caught now, by this click; the menu song hears the menu close and fades
+  function walkIn(how) { const first = fresh(); walked = true; seen(); document.addEventListener('pointerlockchange', () => { if (on && document.pointerLockElement) document.exitPointerLock(); }, { once: true }); GAME.film.lock(); menu.hidden = true; // the mouse is caught by this click and given back at once: the cursor stays the player's during the film, and the game may catch it again afterwards; the menu song hears the menu close and fades
     show(whole => { GAME.begin(how); if (whole && first) GAME.film.clear(); if (first) setTimeout(() => GAME.film.say('Find her.'), whole ? 1600 : 2600); }); }
   go.addEventListener('click', e => { if (on) { e.stopImmediatePropagation(); return; } if (!have || !GAME.film || !due()) { walked = true; return; } e.preventDefault(); e.stopImmediatePropagation(); walkIn({ pointerType: e.pointerType }); }, true);
   again.addEventListener('click', e => { if (on || go.disabled) return; if (fresh() && due()) walkIn({ pointerType: e.pointerType }); else show(() => {}); });

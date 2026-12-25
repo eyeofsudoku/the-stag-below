@@ -1,7 +1,7 @@
 // tips.js: short help for new players. Each card comes once, when its thing is met for the first time, and never again; the menu can turn them off.
 // Keys are written in brackets, [E], and drawn like the sign that says what E does. t: the same for a touch screen.
 const TIP_CARDS = {
-  walk: ['Walking', '[W] [A] [S] [D] walk, the mouse looks around. [Shift] runs, [Space] jumps.', 'Your left thumb walks, your right thumb looks around.'],
+  walk: ['Walking', '[W] [A] [S] [D] walk, the mouse looks around. [Shift] runs, [Space] jumps. [Esc] pauses and gives you your cursor back.', 'Your left thumb walks, your right thumb looks around.'],
   hide: ['Things are hidden here', 'Look for loose stones, urns, leaf piles and hollow logs. Step close and press [E].', 'Look for loose stones, urns, leaf piles and hollow logs. Step close and tap Take.'],
   goal: ['The way out', 'Find every location and most of the hidden items, and a portal opens. [M] shows the map, [I] opens your bag.', 'Find every location and most of the hidden items, and a portal opens. The buttons at the top show the map and your bag.'],
   lantern: ['Your lantern is lit', 'It is very dark here. [F] turns the lantern off, and on again.', 'It is very dark here. Tap Lantern to turn it off, and on again.'],
