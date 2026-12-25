@@ -32,6 +32,7 @@ function makeLevel5(C) {
     V.step = dt => { if (on) { V.turn(); if ((on.t -= dt) < 0) on = null; } if (shown > 0 && (shown -= dt) <= 0 && line) line.classList.remove('on'); };
     V.free = gap => !!buf && !on && T - last > gap; V.now = () => on && on.n; V.said = []; return V; })();
   { const w = snd.whisper; snd.whisper = (p, g) => { if (p !== TALE.whisper[6][1] || !VO.play('S10', { g: 1.15, wet: .9, cut: 7000 })) w(p, g); }; }
+  const HUM = makePortalHum(C); { const say = VO.play; VO.play = (n, o) => { const said = say(n, o); if (said) HUM.quiet(LARK6[n][1] + .6); return said; }; } // the humming at the open portal (portal-hum.js)
   let kidT = 0, hallT = 0, fireV = 0;
   function voices(dt) { VO.load(); VO.step(dt); if (cine) return; const once = k => !C.seen(k);
     if (!ev.has('h6door')) { if (once('h6vL4') && knockT < 0 && P.z < 43.4 && P.z > 39 && Math.abs(P.x) < 2.6 && VO.play('L4', { x: 0, z: 37.6, g: 1, cut: 1900, wet: .35 })) C.once('h6vL4'); return; }
@@ -121,7 +122,7 @@ function makeLevel5(C) {
     clockStep(dt); lightStep(dt); herStep(dt, play); seatStep(dt); rockStep(dt); feetStep(dt); { const b = Math.sin(T * 1.5), on = !ev.has('h6cold') && room(4, 16, 16, 29.4); glint.visible = on; glint.scale.setScalar(.8 + b * .12); }
     const mine = room(4.8, 17, 15, 26.4); for (const k of chK) if (meshes[k]) meshes[k].visible = mine; for (const k of yardK) if (meshes[k]) meshes[k].visible = P.z > 39; if (ST6.long) { const o = P.z < 39.3; for (const k of longK) if (meshes[k]) meshes[k].visible = o; far.G.visible = o; slots.forEach((q, j) => { if (j) q.G.visible = o; }); FAR6.forEach(l => { l.y = o ? H + 2.05 : -199; }); } small.G.visible = mine; if (mine) sitDown(); S.bed(!up() ? 0 : cold * (inn() ? 1 : .6)); ST6.quiet = !!cine || !up() || coldT >= 0 || SIX && SIX.busy(); if (inn() && cold < .3 && (fireT -= dt) < 0) { fireT = .25 + Math.random() * .6; S.crackle(clamp(1 - Math.hypot(P.x - 15, P.z - 34) / 14)); }
     if (cine && play) { const c = cine, was = c.t; c.t += dt; const at = v => was < v && c.t >= v; if (c.kind === 'photo') { if (at(1.75)) S.slide(); if (at(2.15)) photoSet(Math.max(photos, 1)); } else { if (at(1.2)) { S.hatch(); hatchOpen(); shake = 1; if (!ev.has('h6hatch')) C.emit('h6hatch'); } } }
-    if (!play) return; voices(dt); lackStep(dt);
+    HUM.step(dt, play, SIX && SIX.over()); if (!play) return; voices(dt); lackStep(dt);
     if (knockT >= 0) { const was = knockT; knockT += dt; if (was < 2.6 && knockT >= 2.6) snd.knock(2, 'wood', .9); if (was < 4 && knockT >= 4) VO.play('L5', { x: 0, z: 38.4, g: 1, cut: 2600, wet: .3 }); if (was < 5.6 && knockT >= 5.6) { C.emit('h6door'); knockT = -1; } }
     if (!ev.has('h6photo')) { if (room(-16, -7, 29, 39)) left = 1; else if (left && !cine && coldT < 0 && room(-3.35, 4, 29, 39) && !P.air) { left = 0; C.emit('h6photo'); if (!C.calm) { C.once('h6cut'); start('photo'); } else photoSet(Math.max(photos, 1)); } }
     if (ev.has('h6photo') && !cine && !pulled && !room(-16, -3.6, 29, 39) && dDin.k < .05) pull();
@@ -141,5 +142,5 @@ function makeLevel5(C) {
   function sky(top) { const k = ease(cold), h = P.z < 39.1 && up() ? 1 : 0, c = up() ? 0 : 1; inK += ((h || c ? 1 : 0) - inK) * .08; const m = (u, a, q) => { u.value.x = lerp(u.value.x, a[0], q); u.value.y = lerp(u.value.y, a[1], q); u.value.z = lerp(u.value.z, a[2], q); };
     if (up()) { m(U.uAmbIn, [lerp(.235, .066, k), lerp(.180, .082, k), lerp(.130, .102, k)], 1); m(U.uFogIn, [lerp(.030, .010, k), lerp(.020, .013, k), lerp(.013, .017, k)], 1); } else { m(U.uAmbIn, [.17, .155, .14], P.z > 6 ? .62 : 1); m(U.uFogIn, [.017, .015, .013], 1); } if (k > 0) { m(U.uFogOut, [.030, .040, .060], k); m(U.uAmb, [.12, .16, .22], k); m(U.uSun, [.03, .04, .07], k); if (top) m(top.uTop, [.012, .018, .040], k); } if (inK > .02) U.uFar.value = lerp(U.uFar.value, up() ? 46 : 74, inK); }
   let inK = 0; photoSet(0); longSet(true); C.regrid();
-  return { uses, step, camera, sky, event, cine: () => !!cine, hold: () => !!cine, reflect() {}, map: () => null, skip() {}, now: () => ({ cold, coldT, pass, long: ST6.long, cine: cine && cine.kind, hT, photos, hatch: ST6.hatch }), her, small, S, VO, start, longSet };
+  return { uses, step, camera, sky, event, cine: () => !!cine, hold: () => !!cine, reflect() {}, map: () => null, skip() {}, now: () => ({ cold, coldT, pass, long: ST6.long, cine: cine && cine.kind, hT, photos, hatch: ST6.hatch }), her, small, S, VO, HUM, start, longSet };
 }
