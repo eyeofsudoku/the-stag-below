@@ -27,12 +27,12 @@ function makeTips(C) {
   const write = (d, s) => s.split(/(\[[^\]]+\])/).forEach(p => { if (p[0] === '[') { const k = document.createElement('kbd'); k.textContent = p.slice(1, -1); d.append(k); } else if (p) d.append(p); });
   function open(q) {
     const [head, text, thumb] = TIP_CARDS[q.k], touch = C.touch(), say = (touch && thumb || text).replace('#', q.key || '').replace('*', q.name || ''), row = (tag, s) => { const d = document.createElement(tag); write(d, s); box.append(d); return d; };
-    box.textContent = ''; row('b', head); row('p', say); row('small', (touch ? 'Tap to close' : 'Click or [Enter] to close') + (seen.size < 3 ? '. The menu can turn tips off.' : '')); now = q; t = 0; q.long = 7 + say.length / 11; box.hidden = false; seen.add(q.k); save();
+    box.textContent = ''; row('b', head); row('p', say); const x = document.createElement('button'); x.textContent = '\u00d7'; x.setAttribute('aria-label', 'Close'); x.tabIndex = -1; box.append(x); now = q; t = 0; q.long = 7 + say.length / 11; box.hidden = false; seen.add(q.k); save();
   }
   // Asks for a card. True if it will be shown, so that nothing else has to say the same.
   function show(k, o) { if (!on || !TIP_CARDS[k] || seen.has(k) || now && now.k === k) return false; if (queue.some(q => q.k === k)) return true; const q = { k, ...o }; if (TIP_NOW.includes(k)) { queue.unshift(q); if (now) close(); gap = 0; } else queue.push(q); return true; }
   // A click reads as "yes, I know" only when the card has been there long enough to be seen; in a fight it takes longer, because everyone clicks.
-  const ready = () => now && t > (TIP_NOW.includes(now.k) ? 3 : .7);
+  const ready = () => now && t > (TIP_NOW.includes(now.k) ? 1.5 : .7);
   addEventListener('keydown', e => { if (now && C.play() && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); close(); } });
   addEventListener('pointerdown', e => { if (!now || !C.play()) return; if (box.contains(e.target)) { e.preventDefault(); e.stopPropagation(); close(); } else if (e.pointerType === 'mouse' && e.button === 0 && document.pointerLockElement && ready()) close(); }, true);
   sw.addEventListener('click', () => { on = !on; seen.clear(); queue.length = 0; if (now) close(); save(); paint(); }); paint();
