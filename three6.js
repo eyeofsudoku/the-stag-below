@@ -39,7 +39,7 @@ function makeSix(C) {
   }
   const clearRings = () => rings.forEach(r => { r.t = -1; r.m.visible = false; });
   function harm(d, f) {
-    if (st !== 'open' && st !== 'circle') return; life = Math.max(0, life - d * R.share[alive().length]); tremble = Math.min(1, tremble + d * .22); C.red(Math.min(.5, .16 + d * .10)); SND.take(d); hudT = 0;
+    if (st !== 'open' && st !== 'circle') return; if (C.bear && C.bear()) { SND.thud(.5, 60); return; } life = Math.max(0, life - d * R.share[alive().length]); tremble = Math.min(1, tremble + d * .22); C.red(Math.min(.5, .16 + d * .10)); SND.take(d); hudT = 0;
     if (f && f.on) { const a = Math.atan2(f.x - P.x, f.z - P.z); pull = Math.min(1.2, pull + d * .14); pullA.a = a; }
     C.tip('call', 'Each ring takes some of your life. Shoot into the open chests, or run sideways.', 0); if (life <= 0) faint(); }
   const pullA = { a: 0 };

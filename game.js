@@ -77,7 +77,7 @@ const NEED = Math.ceil(SECRETS.length * .75); // the portal opens with every loc
 const SEC = Object.fromEntries(SECRETS.map(q => [q[0], q])), items = new Set(), inv = { match: 0, feather: 0, mushroom: 0, leaf: 0, sand: 0, dust: 0 }, burnt = new Set(), fx = Object.fromEntries(MAGIC.map(m => [m.id, 0]));
 // What stays with you from level to level: magics you have lit, and what you gave for them. gifts[level] = { item, icon, magic }.
 const lore = { known: MAGIC.filter(m => m.base).map(m => m.id), gifts: {} };
-const mine = () => lore.known.map(k => MAGIC.find(m => m.id === k)), keyMagic = () => { MAGIC.forEach(m => { m.key = undefined; }); mine().forEach((m, i) => { m.key = String((4 + i) % 10); }); }; keyMagic();
+const mine = () => lore.known.map(k => MAGIC.find(m => m.id === k)), keyMagic = () => { MAGIC.forEach(m => { m.key = undefined; }); mine().forEach((m, i) => { m.key = String((4 + i) % 10); }); for (const m of MAGIC) if (!lore.known.includes(m.id)) fx[m.id] = 0; }; keyMagic();
 const ev = new Set(), SLOT = window.DUO && window.DUO.role === 'guest' ? 'with-' + window.DUO.code + '-' : ''; // ev: things that have happened in this level, shared when two play. SLOT: a guest's own saves stay untouched
 let had = false, KIDS = null, CR = null, ARM = null, VG = null, NET = null, RITE = null, hurtK = 0, portal = null, done = false, played = 0, mapOn = false, glide = false, hinted = {};
 function showFound() { $('rite-go').hidden = !done; $('unstick').hidden = !started; $('found').textContent = started ? `Locations ${found.size} of ${PLACES.length}. Secret items ${items.size} of ${SECRETS.length}.` : ''; }
@@ -115,16 +115,20 @@ function freeUp() {
 // The way out of anywhere: the nearest point of the main path.
 function toPath() {
   const N = homeNav(); let b = LV.start, bd = 1e9; for (const [x, z] of LV.path()) { const d = Math.hypot(x - P.x, z - P.z); if (d < bd && navAt(N, x, z, floorAt(x, z, floorLow(x, z) + 1)) >= 0 && !blocked(x, z, floorAt(x, z, floorLow(x, z) + 1), 1)) { bd = d; b = [x, z]; } }
-  P.x = b[0]; P.z = b[1]; P.y = P.eye = floorAt(P.x, P.z, floorLow(P.x, P.z) + 1); P.vy = 0; P.air = glide = false; fx.fly = 0; fade = 1; save();
+  P.x = b[0]; P.z = b[1]; P.y = P.eye = floorAt(P.x, P.z, floorLow(P.x, P.z) + 1); P.vy = 0; P.air = glide = false; setDown(); fade = 1; save();
 }
 const FV = { x: 0, y: 0, z: 0 };
+// Crow flight lasts for the whole level, but you are not always in the air: wing says whether you are flying now.
+let wing = false, liftT = 0; const setDown = () => { wing = false; };
+function rise() { wing = true; liftT = T; FV.x = FV.z = 0; FV.y = 2.4; P.y = headroom(P.x, P.z, P.y, P.y + .3); P.air = true; glide = true; snd.gust(0); }
 function fly(dt, f, s) {
   const run = keys.ShiftLeft || keys.ShiftRight, v = run ? 9 : 5, cp = Math.cos(P.pitch), k = 1 - Math.exp(-dt * 3.2);
-  let ty = Math.sin(P.pitch) * f * v + (keys.Space ? 3.6 : 0) - (keys.KeyC ? 3.6 : 0); const push = clamp((P.y - (LV.cap - 1.5)) / 1.5);
+  let ty = Math.sin(P.pitch) * f * v + (keys.Space ? 3.6 : 0) - (keys.KeyC ? 3.6 : 0); const cap = LV.capAt ? LV.capAt(P.x, P.z) : LV.cap, push = clamp((P.y - (cap - 1.5)) / 1.5);
   if (push > 0 && !underTemple(P.x, P.z, P.y)) { ty -= push * push * 6; if (push > .5 && ty < .5) tip('wind', 'The wind pushes you back down.', 14); } snd.gust(push);
   FV.x += ((-Math.sin(P.yaw) * f * cp + Math.cos(P.yaw) * s) * v - FV.x) * k; FV.z += ((-Math.cos(P.yaw) * f * cp - Math.sin(P.yaw) * s) * v - FV.z) * k; FV.y += (ty - FV.y) * k;
   const n = Math.ceil(Math.hypot(FV.x, FV.z) * dt / .12) || 1; for (let i = 0; i < n; i++) { const a = P.x + FV.x * dt / n, b = P.z + FV.z * dt / n; if (!blocked(a, P.z, P.y, 1)) P.x = a; else FV.x = 0; if (!blocked(P.x, b, P.y, 1)) P.z = b; else FV.z = 0; const g = floorAt(P.x, P.z, P.y); if (g > P.y) P.y = g; }
-  const g = floorAt(P.x, P.z, P.y); let ny = Math.min(LV.cap, P.y + FV.y * dt); if (ny > P.y) ny = headroom(P.x, P.z, P.y, ny); P.y = Math.max(g, ny); P.air = true; P.vy = 0; glide = true;
+  const g = floorAt(P.x, P.z, P.y); let ny = Math.min(cap, P.y + FV.y * dt); if (ny > P.y) ny = headroom(P.x, P.z, P.y, ny); P.y = Math.max(g, ny); P.air = true; P.vy = 0; glide = true;
+  if (P.y < g + .02 && ty < -.3 && !keys.Space && T - liftT > .9) { wing = glide = P.air = false; keys.KeyC = false; snd.step(surf(), 1); } // down on the ground: you walk again
 }
 function walk(dt) {
   freeUp();
@@ -132,7 +136,7 @@ function walk(dt) {
   if (keys.KeyW || keys.ArrowUp) f++; if (keys.KeyS || keys.ArrowDown) f--; if (keys.KeyD) s++; if (keys.KeyA) s--;
   if (keys.ArrowLeft) turn++; if (keys.ArrowRight) turn--; P.yaw += turn * dt * 1.9;
   f -= stick.y; s += stick.x; const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
-  if (fx.fly > 0) { fly(dt, f, s); return; } snd.gust(0);
+  if (wing) { fly(dt, f, s); return; } snd.gust(0);
   const wade = !P.air && P.y < waterY(P.x, P.z) - .12, v = ((keys.ShiftLeft || keys.ShiftRight) ? 5.6 : 3.1) * (wade ? .6 : 1) * (fx.wolf > 0 ? 1.8 : 1);
   const dx = (-Math.sin(P.yaw) * f + Math.cos(P.yaw) * s) * v * dt, dz = (-Math.cos(P.yaw) * f - Math.sin(P.yaw) * s) * v * dt;
   const ox = P.x, oz = P.z, n = Math.ceil(Math.hypot(dx, dz) / .12) || 1;
@@ -141,6 +145,7 @@ function walk(dt) {
     if (!P.air) { const g = floorAt(P.x, P.z, P.y); if (g > P.y - .6) P.y = g; else { P.air = true; P.vy = 0; } }
   }
   if (keys.Space && !P.air) { P.vy = fx.leap > 0 ? 9.2 : 4.9; if (fx.leap > 0) glide = 'leap'; P.air = true; keys.Space = false; }
+  if (P.air && keys.Space && fx.fly > 0) { keys.Space = false; rise(); return; } // a second press in the air: up again
   if (P.air) {
     P.vy -= 13 * dt; if (glide && P.vy < (glide === 'leap' ? -5 : -2.6)) P.vy = glide === 'leap' ? -5 : -2.6; // the spell lets you down gently
     let ny = P.y + P.vy * dt; const g = floorAt(P.x, P.z, P.y);
@@ -358,10 +363,11 @@ const moodKeys = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Nump
 let locked = false, drag = null, sens = 1;
 const look = (x, y) => { P.yaw -= x * .0023 * sens; P.pitch = clamp(P.pitch - y * .0023 * sens, -1.45, 1.45); };
 addEventListener('keydown', e => {
+  if (mode === 'road') { const m = MAGIC.find(q => q.id === 'raven'); if (e.code === 'Escape' || !e.repeat && e.code === 'Digit' + m.key) { e.preventDefault(); closeRoad(); } return; }
   if (mode === 'inv' && (e.code === 'KeyI' || e.code === 'Escape' || e.code === 'KeyM')) { e.preventDefault(); if (e.code === 'KeyM') setMap(!mapOn); else closeBag(); return; }
   if (!play) return; if (e.code === 'Escape') { pause(); return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; keys[e.code] = true;
-  if (e.code === 'KeyF') turnLamp(); if (e.code === 'KeyE') take(); if (e.code === 'KeyQ') ARM.firing = true; if (e.code === 'KeyI') { openBag(); return; } if (e.code === 'KeyM') setMap(!mapOn); const mg = MAGIC.findIndex(m => m.key !== undefined && (e.code === 'Digit' + m.key || e.code === 'Numpad' + m.key)); if (mg >= 0) cast(mg); if (e.code in moodKeys) { setMood(moodKeys[e.code], true); say(MOODS[mood].name); } });
+  if (e.code === 'KeyF') turnLamp(); if (e.code === 'KeyE') take(); if (e.code === 'KeyQ') ARM.firing = true; if (e.code === 'KeyI') { openBag(); return; } if (e.code === 'KeyM') setMap(!mapOn); const mg = MAGIC.findIndex(m => m.key !== undefined && (e.code === 'Digit' + m.key || e.code === 'Numpad' + m.key)); if (mg >= 0) cast(mg); if (mg < 0 && e.code in moodKeys) { setMood(moodKeys[e.code], true); say(MOODS[mood].name); } });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyQ') ARM.firing = false; });
 addEventListener('mouseup', () => { ARM.firing = false; });
 addEventListener('blur', () => { ARM.firing = false; for (const k in keys) keys[k] = false; });
@@ -438,13 +444,17 @@ function take() {
   if (P.air || T - (take.t || -9) < .4) return; take.t = T; const k = GROUND[surf()]; if (inv[k] >= 99) return; inv[k]++; snd.clip(k === 'leaf' ? 'leaf' : 'mud', .12, .05 + inside * .4, 1.05); toast('+1 ' + STUFF[k].one, k); recipeTip();
 }
 const can = m => lore.known.includes(m.id) && Object.keys(m.need).every(k => inv[k] >= m.need[k]);
-const unhint = () => MAGIC.forEach(m => { hinted[m.id] = can(m) ? 1 : 0; });
+const unhint = () => MAGIC.forEach(m => { hinted[m.id] = can(m) ? 1 : 0; }), unspell = () => { for (const m of MAGIC) fx[m.id] = 0; setDown(); }; // you leave the level, and its magics stay behind
 // Says, and sings, that a recipe is complete. Several at once take turns.
-function recipeTip() { let n = 0; MAGIC.forEach((m, i) => { if (can(m) && !hinted[m.id]) { hinted[m.id] = 1; setTimeout(() => { if (!TIPS.show('magic', { key: m.key, name: m.name })) toast(`You can make ${m.name}. Press ${m.key}.`); if (play) snd.ready(i); }, 900 + 5200 * n++); } }); }
+function recipeTip() { let n = 0; MAGIC.forEach((m, i) => { if (can(m) && !hinted[m.id] && !(fx[m.id] > 0)) { hinted[m.id] = 1; setTimeout(() => { if (!TIPS.show('magic', { key: m.key, name: m.name })) toast(`You can make ${m.name}. Press ${m.key}.`); if (play) snd.ready(i); }, 900 + 5200 * n++); } }); }
 function cast(i) {
-  const m = MAGIC[i]; if (!can(m)) { toast(`${m.name} needs ` + Object.keys(m.need).map(k => `${m.need[k]} ${STUFF[k][m.need[k] > 1 ? 'many' : 'one'].toLowerCase()}`).join(' and ')); return false; }
-  for (const k in m.need) inv[k] -= m.need[k]; fx[m.id] = m.time; unhint(); snd.cast(i % 3); if (m.id === 'wisp') way2 = null; if (m.id === 'fly') { snd.chant(true); FV.x = FV.z = 0; FV.y = 2.4; P.y = headroom(P.x, P.z, P.y, P.y + .3); P.air = true; }
-  if (m.id !== 'fly' || !TIPS.show('fly')) toast(m.on); save(); return true;
+  const m = MAGIC[i]; if (!lore.known.includes(m.id)) return false; if (cinema() || L5_ && L5_.hold && L5_.hold()) return false;
+  if (fx[m.id] > 0) { // it is with you already, and nothing is spent. Flight goes up and down, and the ravens ask where to
+    if (m.id === 'fly') { if (wing) { setDown(); glide = true; toast('You let yourself down.'); } else rise(); return true; }
+    if (m.id === 'raven') { openRoad(); return false; } toast(`${m.name} is with you until the portal.`); return false; }
+  if (!can(m)) { toast(`${m.name} needs ` + Object.keys(m.need).map(k => `${m.need[k]} ${STUFF[k][m.need[k] > 1 ? 'many' : 'one'].toLowerCase()}`).join(' and ')); return false; }
+  for (const k in m.need) inv[k] -= m.need[k]; fx[m.id] = 1; unhint(); snd.cast(i % 3); if (m.id === 'fly') { snd.chant(true); rise(); }
+  if (m.id !== 'fly' || !TIPS.show('fly')) toast(m.on); save(); if (m.id === 'raven') setTimeout(() => { if (play) openRoad(); }, 900); return m.id !== 'raven';
 }
 function burn(id) { burnt.add(id); regrid(); const s = SEALS.find(q => q.id === id); for (const k of s.keys) if (meshes[k]) meshes[k].visible = false; }
 
@@ -466,7 +476,7 @@ function drawBase() {
   } g.putImageData(im, 0, 0); paintVeil();
 }
 function paintVeil() { const im = vg.createImageData(veil.width, veil.height); for (let i = 0; i < seen.length; i++) { im.data[i * 4] = 7; im.data[i * 4 + 1] = 11; im.data[i * 4 + 2] = 9; im.data[i * 4 + 3] = seen[i] ? 0 : 250; } vg.putImageData(im, 0, 0); }
-function reveal() { if (Math.hypot(P.x - rx, P.z - rz) < 1 && Math.abs(P.y - ry) < 2) return; rx = P.x; rz = P.z; ry = P.y; uncover(P.x, P.z, inside > .5 ? 7 : fx.fly > 0 ? 16 : 11); }
+function reveal() { if (Math.hypot(P.x - rx, P.z - rz) < 1 && Math.abs(P.y - ry) < 2) return; rx = P.x; rz = P.z; ry = P.y; uncover(P.x, P.z, inside > .5 ? 7 : wing ? 16 : 11); }
 let mateX = 1e9, mateZ = 0; const revealMate = (x, z) => { if (Math.hypot(x - mateX, z - mateZ) > 1.5) { mateX = x; mateZ = z; uncover(x, z, 7); } };
 function uncover(x, z, R) { const r = R / 2, a = (x - MX) / 2, b = (z - MZ) / 2; let ch = false; for (let j = Math.max(0, b - r | 0); j <= Math.min(veil.height - 1, b + r); j++) for (let i = Math.max(0, a - r | 0); i <= Math.min(veil.width - 1, a + r); i++) if ((i + .5 - a) ** 2 + (j + .5 - b) ** 2 < r * r && !seen[j * veil.width + i]) { seen[j * veil.width + i] = 1; ch = true; } if (ch) paintVeil(); }
 function drawMap() {
@@ -487,13 +497,13 @@ function setMap(v) { mapOn = v; mc.hidden = !v; if (v) drawMap(); }
 const bar = { m: {}, i: {}, was: '' };
 function barBuild() {
   const M = $('bar-m'), I = $('bar-i'); M.replaceChildren(); I.replaceChildren(); bar.m = {};
-  mine().forEach(m => { const d = el('button', 'mg'), v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'), t = el('b'); v.setAttribute('viewBox', '-5 -5 10 10'); p.setAttribute('d', GLYPH[m.id]); v.append(p); d.tabIndex = -1; d.setAttribute('aria-label', m.name); d.append(v, el('kbd', '', m.key), t); d.addEventListener('pointerdown', e => { e.preventDefault(); if (play && !(fx[m.id] > 0)) cast(MAGIC.indexOf(m)); }); M.append(d); bar.m[m.id] = [d, t]; });
+  mine().forEach(m => { const d = el('button', 'mg'), v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'), t = ''; v.setAttribute('viewBox', '-5 -5 10 10'); p.setAttribute('d', GLYPH[m.id]); v.append(p); d.tabIndex = -1; d.setAttribute('aria-label', m.name); d.append(v, el('kbd', '', m.key), t); d.addEventListener('pointerdown', e => { e.preventDefault(); if (play) cast(MAGIC.indexOf(m)); }); M.append(d); bar.m[m.id] = [d, t]; });
   I.append(el('kbd', '', 'I')); for (const k in STUFF) { const s = el('span', 'it'), n = el('span'); s.append(pic(k, 'x'), n); s.title = STUFF[k].many; I.append(s); bar.i[k] = [s, n]; }
   $('bar-k').replaceChildren(...TA.bar(el, pic));
 }
 function barStep() {
   const key = lore.known.join() + '/' + [...TA.kept].join() + TA.max(); if (bar.was !== key) { bar.was = key; barBuild(); }
-  for (const id in bar.m) { const [d, t] = bar.m[id], on = fx[id] > 0, c = 'mg' + (on ? ' on' : can(MAGIC.find(m => m.id === id)) ? ' can' : ''), x = on ? `${Math.floor(fx[id] / 60)}:${String(Math.floor(fx[id] % 60)).padStart(2, '0')}` : ''; if (d.className !== c) d.className = c; if (t.textContent !== x) t.textContent = x; }
+  for (const id in bar.m) { const [d] = bar.m[id], on = fx[id] > 0, c = 'mg' + (on ? ' on' : can(MAGIC.find(m => m.id === id)) ? ' can' : ''); if (d.className !== c) d.className = c; }
   for (const k in bar.i) { const [s, n] = bar.i[k], v = String(inv[k]); if (n.textContent !== v) { n.textContent = v; s.classList.toggle('none', !inv[k]); } }
 }
 let tab = 'inv'; const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, pic = (k, c) => { const i = new Image(); i.src = ICON_URL[k]; i.alt = ''; i.className = c || 'ic'; return i; };
@@ -501,7 +511,7 @@ function drawBag() {
   $('tab-inv').setAttribute('aria-selected', tab === 'inv'); $('tab-sec').setAttribute('aria-selected', tab === 'sec'); $('tab-jou').setAttribute('aria-selected', tab === 'jou'); const b = $('bagbody'); b.textContent = '';
   if (tab === 'inv') {
     const g = el('div', 'stuff'); for (const k in STUFF) { const d = el('div', inv[k] ? '' : 'none'); d.append(pic(k), el('b', '', inv[k]), el('span', '', STUFF[k].many)); g.append(d); } b.append(g, el('h2', '', 'Magic'));
-    const l = el('div', 'magic'); mine().forEach(m => { const i = MAGIC.indexOf(m), d = el('div'), r = el('div', 'need'); for (const k in m.need) { const n = el('span', inv[k] >= m.need[k] ? 'ok' : ''); n.append(pic(k, 'sm'), `${Math.min(inv[k], m.need[k])}/${m.need[k]} ${STUFF[k].many.toLowerCase()}`); r.append(n); } const c = el('button', '', fx[m.id] > 0 ? 'Active' : `Make (${m.key})`); c.disabled = !can(m); c.onclick = () => { if (cast(i)) closeBag(); }; d.append(el('h3', '', m.name), el('p', '', m.text), r, c); l.append(d); }); b.append(l, el('p', 'note', 'Leaves, sand and dust are everywhere: press E on forest floor, mud or stone. Matches are kept in old urns, feathers fall where crows sit, and mushrooms like the damp.'));
+    const l = el('div', 'magic'); mine().forEach(m => { const i = MAGIC.indexOf(m), d = el('div'), r = el('div', 'need'); for (const k in m.need) { const n = el('span', inv[k] >= m.need[k] ? 'ok' : ''); n.append(pic(k, 'sm'), `${Math.min(inv[k], m.need[k])}/${m.need[k]} ${STUFF[k].many.toLowerCase()}`); r.append(n); } const on = fx[m.id] > 0, road = on && m.id === 'raven', c = el('button', '', road ? `Choose a place (${m.key})` : on ? 'Active until the portal' : `Make (${m.key})`); c.disabled = !road && (on || !can(m)); c.onclick = () => { if (road) { openRoad(); return; } if (cast(i) || fx[m.id] > 0) closeBag(); }; d.append(el('h3', '', m.name), el('p', '', m.text), r, c); l.append(d); }); b.append(l, el('p', 'note', 'Leaves, sand and dust are everywhere: press E on forest floor, mud or stone. Matches are kept in old urns, feathers fall where crows sit, and mushrooms like the damp.'));
   } else if (tab === 'jou') TA.journal(b, el, pic, NET && NET.mate() ? null : travel);
   else {
     b.append(el('p', 'lvl', 'Level ' + LEVEL));
@@ -539,7 +549,7 @@ const swirlU = { uTime: U.uTime, k: { value: 0 } }, swirl = new THREE.Mesh(new T
 const halo = new THREE.Sprite(puffMat(0x2fe08c, .55, 1)); halo.visible = false; halo.renderOrder = 7; scene.add(halo);
 const GN = 150, gp = new Float32Array(GN * 3), gG = new THREE.BufferGeometry(); gG.setAttribute('position', new THREE.BufferAttribute(gp, 3)); const guideM = new THREE.PointsMaterial({ size: 2.4, sizeAttenuation: false, color: 0x19b56c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), guide = new THREE.Points(gG, guideM); guide.frustumCulled = false; guide.visible = false; guide.renderOrder = 8; scene.add(guide);
 const wisps = [0, 1, 2].map(() => { const s = new THREE.Sprite(puffMat(0x38ff9c, .8, 1)); s.visible = false; s.renderOrder = 8; scene.add(s); return s; });
-let way = null, line = [], lineT = 0, way2 = null, line2 = [], line2T = 0;
+let way = null, line = [], lineT = 0;
 // A line of points from you to a target, along the ground where the flood N knows the way.
 function lineTo(N, x1, y1, z1) {
   const L = [[P.x, P.y, P.z]], D = Math.hypot(P.x - x1, P.z - z1); let c = navAt(N, P.x, P.z, P.y);
@@ -547,15 +557,42 @@ function lineTo(N, x1, y1, z1) {
   else for (let i = 0; i < 18; i++) { const n = N.to[c]; L.push([c % GX - 75.5, N.y[c], (c / GX | 0) - 83.5]); if (n === c) { L.push([x1, y1, z1]); break; } c = n; } return L;
 }
 const onLine = (L, s) => { s = clamp(s, 0, L.length - 1.001); const i = s | 0, f = s - i, a = L[i], b = L[i + 1] || a; return [lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)]; };
-// Wisp call: a blue light that runs ahead of you to the nearest thing still hidden.
-const blueW = [0, 1].map(() => { const s = new THREE.Sprite(puffMat(0x58b8ff, .9, 1)); s.visible = false; s.renderOrder = 8; scene.add(s); return s; });
-function wispStep(dt) {
-  const on = fx.wisp > 0; blueW.forEach(w => { w.visible = on && !!way2; }); if (!on) return;
-  if (!way2 || items.has(way2.h.what)) { const L = hides.filter(h => h.secret && !items.has(h.what)); if (!L.length) { way2 = null; return; } const h = L.sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; let N = null;
-    for (const [a, c] of [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) { const x = h.x + a, z = h.z + c, y = floorAt(x, z, h.y); if (y > -60 && Math.abs(y - h.y) < 2.2 && !blocked(x, z, y, 1)) { const M = nav(x, y, z); if (!N || M.n > N.n) N = M; if (M.n > 400) break; } } way2 = { h, N }; line2T = 0; }
-  if ((line2T -= dt) <= 0) { line2T = .3; line2 = way2.N ? lineTo(way2.N, way2.h.x, way2.h.y, way2.h.z) : [[P.x, P.y, P.z], [way2.h.x, way2.h.y, way2.h.z]]; }
-  blueW.forEach((w, i) => { const p = onLine(line2, Math.min(line2.length - 1, 2.2 + (T * 2.6 + i * 4) % 9)); w.position.set(p[0] + Math.cos(T * 3 + i * 3) * .25, p[1] + 1.1 + Math.sin(T * 3.7 + i) * .25, p[2] + Math.sin(T * 3 + i * 3) * .25); const k = .8 + .2 * Math.sin(T * 10 + i); w.scale.set(k, k, 1); });
+// What the leading magics look for. First what they are made for, then the rest, then the portal.
+const seekC = { P, floorAt, blocked, stroll, mark: () => [ev.size, burnt.size, items.size, found.size, portal ? 1 : 0, LEVEL === 5 && RING5.open() ? 1 : 0].join(), share: () => fx.wisp > 0 && fx.prints > 0 ? 1 : 2, // milliseconds of a picture
+  gates: () => { const L = SEALS.filter(s => !burnt.has(s.id)).map(s => ({ id: s.id, x: s.x, y: s.y - 1.3, z: s.z, r: 2.4, rank: 0, say: 'A burning sigil bars the way. Ember touch opens it.' }));
+  const add = (us, rank, say) => us.forEach((u, i) => { if (u.on()) L.push({ id: 'u' + rank + i, x: u.x, y: rank === 1 ? undefined : u.y - 1, z: u.z, r: u.r, rank, say }); });
+  if (LEVEL === 4 && STAR4) { add(STAR4.uses.slice(0, 5), 0, ''); const u = STAR4.uses[5]; if (!STAR4.aligned()) L.push({ id: 'lever', x: u.x, y: u.y - 1, z: u.z, r: u.r, rank: 1, say: '' }); } if (LEVEL === 6 && L5_) { const u = L5_.uses, n = L5_.now(); add([u[0]], 0, ''); if (u[3].on() && u[3].verb() === 'Open the door') add([u[3]], 0, '');
+    if (n.long) L.push({ id: 'loop', x: n.pass > 0 ? 3 : 14.6, y: HY, z: 27.5, r: 1, rank: 1, say: n.pass > 0 ? 'The light turns around.' : '' }); else if (!ev.has('h6cold')) add([u[5]], 1, ''); }
+  if (LEVEL === 5 && L5_) { if (RING5.ring().length) L.push({ id: 'ring', x: HOLE.x, y: HOLE.y, z: HOLE.z, r: 8.6, rank: 0, say: 'They stand in the way.' }); add([L5_.uses[0]], 1, 'The water is in the way. The bell rope moves it.'); add(L5_.uses.slice(3), 3, 'The crystal can take you there.'); } return L; } };
+const GOALS = {
+  items: () => [...hides.filter(h => h.secret && !items.has(h.what) && !h.item.moved).map(h => ({ id: 'i' + h.what, x: h.x, y: h.y, z: h.z, front: h.m.front })), ...picks.filter(o => o.kind === 'secret' && o.loose && !items.has(o.i)).map(o => ({ id: 'i' + o.i, x: o.x, y: o.y, z: o.z }))].map(g => ({ ...g, at: (x, y, z) => Math.hypot(g.x - x, g.z - z, g.y - y - .7) < 1.9 && (!g.front || (x - g.x) * g.front[0] + (z - g.z) * g.front[1] > .75) })),
+  places: () => PLACES.map((p, i) => ({ id: 'p' + i, x: marks[i] ? marks[i][0] : 0, z: marks[i] ? marks[i][1] : 0, at: (x, y, z) => { if (!p.t({ x, y, z })) return false; const m = marks[i], d = m ? Math.hypot(x - m[0], z - m[1]) : 0; return d < 1 || p.t({ x: x + (x - m[0]) / d * .4, y, z: z + (z - m[1]) / d * .4 }); }, i })).filter(g => !found.has(g.i)),
+  keep: () => TA && KEEP_AT && TA.uses[0] && TA.uses[0].on() && TA.uses[0].verb() === 'Take it' ? [TA.uses[0]].map(u => ({ id: 'k', x: u.x, y: u.y, z: u.z, at: (x, y, z) => Math.hypot(u.x - x, u.z - z) < u.r - .2 && Math.abs(u.y - y - 1) < 2 })) : [],
+  portal: () => portal ? [{ id: 'o', x: portal.x, y: portal.y, z: portal.z, at: (x, y, z) => Math.hypot(portal.x - x, portal.z - z) < 1.8 && Math.abs(portal.y - y) < 2 }] : []
+};
+function makeLeader(name, order, words) {
+  const seek = makeSeek(seekC); let stage = null, goals = [], poll = 0, told = '', was = '';
+  return { seek, info: () => ({ stage, now: seek.now }), rest() { stage = null; was = told = ''; goals = []; poll = 0; seek.step(0, []); }, step(dt) {
+    if ((poll -= dt) < 0) { poll = .3; let s = ''; for (const k of order) { goals = GOALS[k](); if (goals.length) { s = k; break; } } if (s !== stage) { if (words[s] && (stage !== null || !s)) toast(words[s]); stage = s; } }
+    const n = seek.now = seek.step(dt, goals); if (n && (n.gate || n.far > 1)) { const w = n.gate ? n.gate.id : 'far' + n.goal.id; if (told !== w) { told = w; const t = n.gate ? n.gate.say : wing ? '' : name === 'prints' ? 'Her footprints end here. No path leads on, not on foot.' : n.goal.y > P.y + 3 ? 'No path leads up there on foot.' : 'No path leads there yet, not on foot.'; if (t && t !== was) toast(t); was = t; } } return n; } };
 }
+const LAST_WORD = { portal: 'Nothing else is hidden here. The way goes to the portal.', '': 'Nothing is hidden here any more.', keep: 'One thing is left here, and it is worth more than the others.' };
+const WISP = makeLeader('wisp', ['items', 'places', 'keep', 'portal'], { ...LAST_WORD, places: 'Every hidden item is found. The light goes on to the places you have missed.' }), LARK = makeLeader('prints', ['places', 'keep', 'portal'], { ...LAST_WORD }), PRINTS = makePrints({ scene, floorAt });
+// Wisp call: a blue light that runs ahead of you, with two sparks behind it.
+const blueW = [0, 1, 2, 3].map(i => { const s = new THREE.Sprite(puffMat(i === 1 ? 0xe4f6ff : 0x58b8ff, i ? .9 : .5, 1)); s.visible = false; s.renderOrder = 8; scene.add(s); return s; }), blueL = { x: 0, y: -999, z: 0, r: 7, c: [.2, .6, 1.3], g: 0 }; let blueAt = 2;
+function wispStep(dt) {
+  const on = fx.wisp > 0, n = on ? WISP.step(dt) : (WISP.rest(), null); blueW.forEach(w => { w.visible = !!n; }); blueL.g = n ? .9 : 0; blueL.y = -999;
+  if (n) { const end = n.L ? n.L[n.L.length - 1][3] - n.s : 14, top = Math.min(9, end); blueAt = blueAt > top + .01 ? top : blueAt + dt * 3.1; if (blueAt >= top && top >= 8.9) blueAt = 2.2; // at the goal it stays and waits
+    blueW.forEach((w, i) => { const p = WISP.seek.ahead(Math.max(.6, blueAt - Math.max(0, i - 1) * .55)), a = T * 3 - i * .7; w.position.set(p[0] + Math.cos(a) * .16, p[1] + 1.15 + Math.sin(T * 3.7 - i * .6) * .2, p[2] + Math.sin(a) * .16); const k = [1.9, .55, .42, .28][i] * (1 + .12 * Math.sin(T * 10 + i)); w.scale.set(k, k, 1); if (!i) Object.assign(blueL, { x: p[0], y: p[1] + 1.2, z: p[2] }); }); }
+  if (fx.prints > 0) PRINTS.draw(LARK.seek, LARK.step(dt), T); else { LARK.rest(); PRINTS.hide(); }
+}
+// Raven's road.
+const ROAD = makeRoad({ home: () => homeNav(), walked: (N, x, z, y) => navAt(N, x, z, y) >= 0, P, found, marks, floorAt, blocked, MX, MZ, MW, MH, wet: q => waterY(q[0], q[2]) > q[1] + 1.5,
+  paint(c) { const g = c.getContext('2d'), lower = L5_ && L5_.map(MX, MZ, MW, MH); g.imageSmoothingEnabled = false; g.drawImage(lower || base, 0, 0, c.width, c.height); g.imageSmoothingEnabled = true; if (!lower) g.drawImage(veil, 0, 0, c.width, c.height); },
+  go(q, name) { closeRoad(true); setDown(); P.x = q[0]; P.y = P.eye = q[1]; P.z = q[2]; P.vy = 0; P.air = glide = false; fade = 1; snd.flap(); snd.cast(0); say(name); save(); } });
+function openRoad() { if (!(play || mode === 'inv' && !$('bag').hidden) || !(fx.raven > 0) || cinema() || L5_ && L5_.hold && L5_.hold()) return; if (SIX && SIX.busy()) { toast('The ravens will not come into this hall now.'); return; } $('bag').hidden = true; halt('road'); ROAD.show(); }
+function closeRoad() { ROAD.close(); begin(touch ? { pointerType: 'touch' } : null); }
+$('road-x').onclick = () => closeRoad();
 function pickPortal() {
   if (LV.portalAt) return { ...LV.portalAt };
   const N = homeNav(), far = d => GLADES.filter(g => Math.hypot(g[0] - P.x, g[2] - P.z) > d && navAt(N, g[0], g[2], g[1]) >= 0), L = far(30).length ? far(30) : far(0), g = L[Math.random() * L.length | 0];
@@ -589,7 +626,7 @@ function theEnd() {
 function openRite() {
   halt('rite'); $('hud').hidden = true; $('menu').hidden = true; if (LEVEL === 7) canvas.style.visibility = 'hidden';
   const m = NET && NET.mate(); RITE = showRite({ level: LEVEL, played, lore, items: [...items].map(i => SEC[i]).filter(q => !m || q[1] !== m.gift), duo: () => NET && NET.gate(), counts: [found.size, PLACES.length, items.size, SECRETS.length], snd,
-    give(item, id) { lore.gifts[LEVEL] = { item: item[1], icon: item[2], magic: id }; lore.known.push(id); keyMagic(); save(); }, stay: e => { RITE = null; if (LEVEL === 7) { if (NET) NET.unready(); done = false; Object.assign(P, { x: 0, z: 8, yaw: 0, pitch: 0, vy: 0, air: false }); P.y = P.eye = floorAt(0, 8, .3); save(); wiped = true; location.reload(); return; } if (NET) NET.unready(); begin(e); }, next: LEVEL < LAST ? () => travel(LEVEL + 1) : null, end: LEVEL < LAST ? null : theEnd });
+    give(item, id, n) { lore.gifts[n || LEVEL] = { item: item[1], icon: item[2], magic: id }; lore.known.push(id); keyMagic(); save(); }, stay: e => { RITE = null; if (LEVEL === 7) { if (NET) NET.unready(); done = false; Object.assign(P, { x: 0, z: 8, yaw: 0, pitch: 0, vy: 0, air: false }); P.y = P.eye = floorAt(0, 8, .3); save(); wiped = true; location.reload(); return; } if (NET) NET.unready(); begin(e); }, next: LEVEL < LAST ? () => { unspell(); travel(LEVEL + 1); } : null, end: LEVEL < LAST ? null : theEnd });
 }
 // Going to another level: keep what is yours, remember the level, and start the page again there.
 function travel(n, fresh) { save(); try { sessionStorage.setItem('the-stag-below-walking', 1); } catch (e) {} const bag = JSON.stringify({ lore, inv, arm: ARM.met ? ARM.n : undefined, tale: TA.state() }); wiped = true; try { if (NET) NET.moved(n); if (!SLOT) localStorage.setItem(KEY + 'level', n); localStorage.setItem(KEY + SLOT + 'bag', bag); if (fresh) localStorage.removeItem(KEY + SLOT + n); } catch (e) {} window.name = SLOT ? '' : 'stag:' + JSON.stringify({ level: n, bag }); location.reload(); }
@@ -598,7 +635,7 @@ function travel(n, fresh) { save(); try { sessionStorage.setItem('the-stag-below
 const KEY = 'the-stag-below-', SAVE = KEY + SLOT + LEVEL;
 // A count from 0 to 1, with a limit for every level. signs.js and net.js use it.
 const STEPS = [0, .12, .25, .33, .45, .6, .75, .9, 1], marked = () => STEPS[Math.min(LEVEL, Object.keys(lore.gifts).length)];
-const state = () => ({ v: 1, level: LEVEL, at: Date.now(), lore, arm: ARM.met ? ARM.n : undefined, pet: CR ? CR.state() : undefined, six: SIX ? SIX.state() : undefined, hall: HALL && HALL.seen() ? 1 : undefined, taken: HALL ? HALL.music.from() : undefined, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch }, loc: [...found], items: [...items], ev: [...ev], inv: { ...inv }, burnt: [...burnt], seen: Array.from({ length: Math.ceil(seen.length / 4) }, (_, i) => (seen[i * 4] | (seen[i * 4 + 1] || 0) << 1 | (seen[i * 4 + 2] || 0) << 2 | (seen[i * 4 + 3] || 0) << 3).toString(16)).join(''), portal, done, played, dusk: SG.dusk(), mood, lamp, lampOwn, mapOn, feet: snd.feet(), tune: snd.music(), fx: { ...fx } });
+const state = () => ({ v: 1, level: LEVEL, at: Date.now(), lore, arm: ARM.met ? ARM.n : undefined, pet: CR ? CR.state() : undefined, six: SIX ? SIX.state() : undefined, hall: HALL && HALL.seen() ? 1 : undefined, taken: HALL ? HALL.music.from() : undefined, p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch }, loc: [...found], items: [...items], ev: [...ev], inv: { ...inv }, burnt: [...burnt], seen: Array.from({ length: Math.ceil(seen.length / 4) }, (_, i) => (seen[i * 4] | (seen[i * 4 + 1] || 0) << 1 | (seen[i * 4 + 2] || 0) << 2 | (seen[i * 4 + 3] || 0) << 3).toString(16)).join(''), portal, done, played, dusk: SG.dusk(), mood, lamp, lampOwn, mapOn, feet: snd.feet(), tune: snd.music(), fx: { ...fx }, wing, stood: ROAD.stood });
 const takeLore = l => { if (l.back || lore.back) lore.back = { ...l.back, ...lore.back }; const gone = lore.back || {}; l.known.forEach(k => MAGIC.some(m => m.id === k) && !lore.known.includes(k) && lore.known.push(k)); lore.gifts = { ...l.gifts, ...lore.gifts }; for (const n in gone) { delete lore.gifts[n]; const q = gone[n].magic, m = MAGIC.find(v => v.id === q); if (m && !m.base && !Object.values(lore.gifts).some(g => g.magic === q)) lore.known = lore.known.filter(k => k !== q); } keyMagic(); };
 let wiped = false; function save() { if (!started || wiped) return; try { localStorage.setItem(SAVE, JSON.stringify(state())); } catch (e) {} }
 function load(s) {
@@ -606,7 +643,8 @@ function load(s) {
   if (s.lore) takeLore(s.lore); if (s.arm !== undefined) { ARM.met = true; ARM.n = +s.arm || 0; } if (CR && s.pet) CR.load(s.pet); if (HALL) HALL.load(s.hall, s.taken, Array.isArray(s.ev) && s.ev.includes('hall'));
   started = true; Object.assign(P, s.p); P.air = true; P.vy = 0; s.loc.forEach(i => PLACES[i] && found.add(i)); s.items.forEach(i => SEC[i] && items.add(i)); // finds from older versions that no longer exist are dropped
   for (const k in inv) inv[k] = +(s.inv[k] || 0); (s.burnt || []).forEach(burn); (s.ev || []).forEach(e => happen(e, true)); had = ev.has('d'); if (typeof s.seen === 'string') for (let i = 0; i < s.seen.length; i++) { const v = parseInt(s.seen[i], 16); for (let b = 0; b < 4; b++) if (i * 4 + b < seen.length) seen[i * 4 + b] = v >> b & 1; }
-  if (s.fx) Object.assign(fx, s.fx); played = s.played || 0; done = !!s.done; SG.dusk(+s.dusk || 0); setMood(s.mood ?? 1); lampOwn = !!s.lampOwn; lamp = lampOwn && !!s.lamp; if (s.feet === false) setFeet(false); if (s.tune === false) setTune(false); if (s.mapOn) setMap(true); if (s.portal) { portal = s.portal; buildPortal(); swirlU.k.value = 1.4; } if (SIX) SIX.load(s.six); P.eye = P.y; unhint(); showFound();
+  if (s.fx) for (const m of MAGIC) fx[m.id] = s.fx[m.id] > 0 && lore.known.includes(m.id) ? 1 : 0; wing = fx.fly > 0 && (s.wing ?? true); ROAD.load(s.stood); // older saves: what was active with a time left now lasts for the level
+  played = s.played || 0; done = !!s.done; SG.dusk(+s.dusk || 0); setMood(s.mood ?? 1); lampOwn = !!s.lampOwn; lamp = lampOwn && !!s.lamp; if (s.feet === false) setFeet(false); if (s.tune === false) setTune(false); if (s.mapOn) setMap(true); if (s.portal) { portal = s.portal; buildPortal(); swirlU.k.value = 1.4; } if (SIX) SIX.load(s.six); P.eye = P.y; unhint(); showFound();
 }
 $('t-stuff').onclick = () => { for (const k in inv) inv[k] = Math.min(99, inv[k] + 12); if (LV.fountains) { ARM.met = true; ARM.n = ARM.max; } $('t-note').textContent = 'Added 12 of each ingredient' + (LV.fountains ? ', and filled your energy.' : '.'); };
 $('t-portal').onclick = () => { if (portal) { $('t-note').textContent = 'The portal is already open.'; return; } started = true; showFound(); openPortal(); $('t-note').textContent = 'Portal opened. Go back to the forest and follow the lights.'; };
@@ -634,7 +672,7 @@ function systems(dt) {
   }
   for (const u of L5_ ? [...L5_.uses, ...TA.uses] : STAR4 ? [...STAR4.uses, ...TA.uses] : ESC ? [...ESC.uses, ...TA.uses] : TA.uses) { const dx = u.x - P.x, dz = u.z - P.z, d = Math.hypot(dx, dz); if (play && d < u.r && Math.abs(u.y - py) < 2.4 && u.on() && (d < 1.1 || (dx * fxs + dz * fzs) / (d || 1) > .4) && !(aim && aim.kind !== 'use' && bd < d)) { bd = d; aim = { kind: 'use', u }; } }
   TA.step(dt, T, play); if (!play) return;
-  for (const m of MAGIC) if (fx[m.id] > 0) { const was = fx[m.id]; fx[m.id] -= dt; if (was > 12 && fx[m.id] <= 12 && m.id === 'fly') toast('The flight is fading. Find somewhere to stand.'); if (fx[m.id] <= 0) { fx[m.id] = 0; snd.fade(); toast(`${m.name} has ended.`); } }
+  ROAD.step(dt);
   for (const s of SEALS) if (!burnt.has(s.id) && Math.hypot(P.x - s.x, P.z - s.z) < 2.6 && Math.abs(P.y + 1 - s.y) < 3) { if (fx.ember > 0) { burn(s.id); snd.burn(); toast('The seal burns away.'); if (CR) CR.opened(s.id); save(); } else tip('seal', LV.sealTip || 'The sigil is hot. Fire might answer fire.', 25); }
   if (found.size === PLACES.length && items.size >= NEED && !portal && (!LV.portalOn || LV.portalOn()) && !(NET && NET.guest())) openPortal(); wispStep(dt); if (portal) { guideStep(dt); snd.heart(dt, clamp(1 - (Math.hypot(P.x - portal.x, P.z - portal.z, P.y - portal.y) - 3) / 110)); } reveal();
   if ((mapT -= dt) < 0) { mapT = .1; if (mapOn) drawMap(); } if ((saveT += dt) > 6) { saveT = 0; save(); }
@@ -642,19 +680,20 @@ function systems(dt) {
     for (const [x, z, t] of LV.signs || []) if (Math.hypot(P.x - x, P.z - z) < 2.8) tip('sign' + x, t, 90); }
 }
 /* ---------- each frame ---------- */
-const LX = [...LIGHTS, ...LV.lights];
+const LX = [...LIGHTS, ...LV.lights, blueL];
 // The companion, the goblins and the acid rain, where a level has them (creatures.js).
 const how = () => !ARM.met ? 'Your gremlin steps in front of you.' : touch ? 'Tap Shoot: your energy finds the nearest one.' : 'Click or press Q: your energy finds the nearest one.';
-CR = LV.creatures ? makeCreatures({ bow: () => VG ? VG.down() : 0, armed: () => ARM.met, how, struck, P, scene, snd, LX, inv, puffMat, burnt, blocked, floorAt, headroom, toast, say, tip, calm, clock: () => T, inside: () => inside, flying: () => fx.fly > 0, save: () => save(), last: (q, n) => SG.last(q, n), guest: () => !!NET && NET.guest(), rain: () => NET && NET.rain(), hitFar: i => NET && NET.hitFar(i) }) : null;
+CR = LV.creatures ? makeCreatures({ bow: () => VG ? VG.down() : 0, armed: () => ARM.met, how, struck, P, scene, snd, LX, inv, puffMat, burnt, blocked, floorAt, headroom, toast, say, tip, calm, clock: () => T, inside: () => inside, flying: () => wing, save: () => save(), last: (q, n) => SG.last(q, n), guest: () => !!NET && NET.guest(), rain: () => NET && NET.rain(), hitFar: i => NET && NET.hitFar(i) }) : null;
 // Level 5: the nine around the hole can be hit like goblins.
 if (typeof makeRing === 'function') { RING5 = makeRing({ P, cam, scene, snd, LX, ev, tip, toast, blocked, emit: id => emit(id), save: () => save(), regrid: () => regrid() }); const { targets, hurt } = CR; CR.targets = () => [...targets(), ...RING5.targets()]; CR.hurt = g => g.folk ? RING5.hurt(g) : hurt(g); }
 // Those in the hall (three6.js). A shot finds them like it finds goblins.
-TOGETHER = makeTogether({ P, mate: () => NET && NET.at(), name: () => NET ? NET.who() : '', send: id => { if (NET) NET.scene(id); }, draw: () => draw(), goTo: (...a) => goTo(...a), land: () => { fx.fly = 0; ARM.firing = false; }, rest: () => { if (CR) CR.rest(10); }, closeBag: () => { if (!$('bag').hidden) closeBag(); }, chime: () => snd.found() });
-if (typeof makeSix === 'function') { cam.far = LV.far; SIX = makeSix({ P, cam, scene, snd, LX, ev, inv, items, picks, tip, toast, blocked, floorAt, calm, emit: id => emit(id), save: () => save(), regrid: () => regrid(), red: k => { hurtK = Math.max(hurtK, k); }, black: k => { fade = k; }, still: () => { ARM.firing = false; snd.hurt(); }, noFly: () => { fx.fly = 0; }, emptied: () => { unhint(); showFound(); }, icon: k => { const s = new THREE.Sprite(iconM[k]); scene.add(s); return s; }, sec: i => SEC[i], mate: () => NET && NET.mate() }); const { targets, hurt } = CR; CR.targets = () => [...targets(), ...SIX.targets()]; CR.hurt = g => g.folk ? SIX.hurt(g) : hurt(g); }
+TOGETHER = makeTogether({ P, mate: () => NET && NET.at(), name: () => NET ? NET.who() : '', send: id => { if (NET) NET.scene(id); }, draw: () => draw(), goTo: (...a) => goTo(...a), land: () => { setDown(); ARM.firing = false; }, rest: () => { if (CR) CR.rest(10); }, closeBag: () => { if (!$('bag').hidden) closeBag(); }, chime: () => snd.found() });
+if (typeof makeSix === 'function') { cam.far = LV.far; SIX = makeSix({ P, cam, scene, snd, LX, ev, inv, items, picks, tip, toast, blocked, floorAt, calm, emit: id => emit(id), save: () => save(), regrid: () => regrid(), red: k => { hurtK = Math.max(hurtK, k); }, black: k => { fade = k; }, still: () => { ARM.firing = false; snd.hurt(); }, noFly: () => { setDown(); }, bear: () => fx.bear > 0, emptied: () => { unhint(); showFound(); }, icon: k => { const s = new THREE.Sprite(iconM[k]); scene.add(s); return s; }, sec: i => SEC[i], mate: () => NET && NET.mate() }); const { targets, hurt } = CR; CR.targets = () => [...targets(), ...SIX.targets()]; CR.hurt = g => g.folk ? SIX.hurt(g) : hurt(g); }
 ARM = makeArms({ P, cam, scene, snd, LX, puffMat, CR, tip, toast, touch: () => touch, started: () => started, shot: p => NET && NET.shot(p), save: () => save(), wall: (x, y, z) => { const c = LV.roof(x, z, y); if (y < 13.5 && c < 90 ? y > c || y < LV.floor(x, z, y) - .3 : y < groundH(x, z)) return true; for (const b of cellAt(x, z).b) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y > b.y0 && y < b.y1) return true; return false; } });
 if (LV.vigil) cam.far = 420, VG = makeVigil({ woke: () => NET && NET.woke(), P, scene, snd, inside: () => inside, clock: () => T, all: () => found.size >= PLACES.length, met: () => ev.has('v'), meet: () => { if (!ev.has('v')) emit('v'); }, started: () => started, toast, blocked, opened: () => regrid() });
 // A goblin that reaches you knocks you back and shakes some energy loose. Nothing worse, yet.
 function struck(q) {
+  if (fx.bear > 0) { snd.hurtLow(); if (T - (struck.t || -99) > 9) toast("It runs into the bear's hide."); struck.t = T; return; }
   const a = Math.atan2(P.x - q.x, P.z - q.z); for (let i = 0; i < 12; i++) { const x = P.x + Math.sin(a) * .11, z = P.z + Math.cos(a) * .11; if (blocked(x, z, P.y) || Math.abs(floorAt(x, z, P.y) - P.y) > .5) break; P.x = x; P.z = z; }
   hurtK = 1; snd.hurt(); if (snd.takes) snd.takes.play('bite', { g: .6, room: .15 }); const l = Math.round(ARM.lose(5)); toast(l ? `The goblin knocks ${l} energy out of you.` : 'The goblin knocks you back.');
 }
@@ -664,18 +703,18 @@ function happen(id, quiet, who) { ev.add(id); if (SAYS) SAYS.event(id, quiet, wh
 function emit(id) { happen(id, false, ''); save(); }
 const ESC = LV.n === 1 ? makeEscape({ had: () => had, P, cam, scene, snd, LX, puffMat, toast, tip, ev, emit, crows: () => { if (crows[0].t < 0) { crows.forEach(c => { c.t = 0; }); snd.flap(); } }, under: () => underTemple(P.x, P.z, P.y) }) : null;
 let chest4 = null; // was the chest behind the glass empty when you came? Then only what you take on this visit wakes the room
-if (LEVEL === 4) cam.far = 260, STAR4 = makeStar({ answer: (k, t) => SAYS.moment(k, t), cry: i => SAYS.cry(i), pair: () => !!(NET && NET.mate()), red: k => { hurtK = Math.max(hurtK, k); }, mate: () => NET && NET.seen(), P, cam, scene, snd, LX, puffMat, toast, tip, inv, calm, blink: k => { fade = k; }, kind: () => { try { return NET ? NET.kind() : +(localStorage.getItem('the-stag-below-hero') || 0) === 1 ? 1 : 0; } catch (e) { return 0; } }, flying: () => fx.fly > 0, ember: () => fx.ember > 0, lamp: () => lamp, inside: () => inside, burst: (...a) => CR.burst(...a), save: () => save(), hands: v => { SG.hand(v); return true; }, touch: marked, seen: () => !TA.pages.has(4) && !TA.seen('pn'), did: k => TA.seen(k), got: () => { if (!started) return false; if (chest4 === null) chest4 = items.has(307); return TA.took() || items.has(307) && !chest4; }, floor: floorAt, emit, once: k => TA.once(k), petShown: v => CR ? CR.shown(v) : false });
+if (LEVEL === 4) cam.far = 260, STAR4 = makeStar({ answer: (k, t) => SAYS.moment(k, t), cry: i => SAYS.cry(i), pair: () => !!(NET && NET.mate()), red: k => { hurtK = Math.max(hurtK, k); }, bear: () => fx.bear > 0, mate: () => NET && NET.seen(), P, cam, scene, snd, LX, puffMat, toast, tip, inv, calm, blink: k => { fade = k; }, kind: () => { try { return NET ? NET.kind() : +(localStorage.getItem('the-stag-below-hero') || 0) === 1 ? 1 : 0; } catch (e) { return 0; } }, flying: () => wing, ember: () => fx.ember > 0, lamp: () => lamp, inside: () => inside, burst: (...a) => CR.burst(...a), save: () => save(), hands: v => { SG.hand(v); return true; }, touch: marked, seen: () => !TA.pages.has(4) && !TA.seen('pn'), did: k => TA.seen(k), got: () => { if (!started) return false; if (chest4 === null) chest4 = items.has(307); return TA.took() || items.has(307) && !chest4; }, floor: floorAt, emit, once: k => TA.once(k), petShown: v => CR ? CR.shown(v) : false });
 // Small things (signs.js).
-if (typeof makeLevel5 === 'function') cam.far = LV.far, L5 = makeLevel5({ answer: (k, t) => SAYS.moment(k, t), cry: i => SAYS.cry(i), talking: () => SAYS.talking(), lore, MAGIC, halt7: v => { ARM.firing = false; }, x7: { keyMagic: () => keyMagic(), icon: k => { const s = new THREE.Sprite(iconM[k]); scene.add(s); return s; }, ride: f => rideNow(f), rideLook: () => rideLook(), finish: () => finish() }, P, cam, scene, snd, LX, ev, meshes, puffMat, toast, tip, calm, skin: MAT.skin, floorAt, floorNear, blocked, lack: () => ({ things: Math.max(0, NEED - items.size), places: PLACES.length - found.size }), flames, halt: m => halt(m), begin: () => begin(touch ? { pointerType: 'touch' } : null), pets: () => CR && CR.pets, tale: () => TA, regrid: () => regrid(), portal: () => portal, emit: id => emit(id), save: () => save(), once: k => TA.once(k), seen: k => TA.seen(k), speak: w => TA.speak(w), black: k => { fade = k; }, lampOff: () => { lamp = false; dimWait = 14; }, mark: () => STEPS.indexOf(marked()), lamp: () => lamp, me: () => ({ air: P.air, fly: fx.fly > 0 }), hands: v => SG.hand(v), mate: () => NET && NET.seen(), kind: () => { try { return NET ? NET.kind() : +(localStorage.getItem('the-stag-below-hero') || 0) === 1 ? 1 : 0; } catch (e) { return 0; } } }), buildMeshes(), regrid();
+if (typeof makeLevel5 === 'function') cam.far = LV.far, L5 = makeLevel5({ answer: (k, t) => SAYS.moment(k, t), cry: i => SAYS.cry(i), talking: () => SAYS.talking(), lore, MAGIC, land: () => setDown(), halt7: v => { ARM.firing = false; }, x7: { keyMagic: () => keyMagic(), icon: k => { const s = new THREE.Sprite(iconM[k]); scene.add(s); return s; }, ride: f => rideNow(f), rideLook: () => rideLook(), finish: () => finish() }, P, cam, scene, snd, LX, ev, meshes, puffMat, toast, tip, calm, skin: MAT.skin, floorAt, floorNear, blocked, lack: () => ({ things: Math.max(0, NEED - items.size), places: PLACES.length - found.size }), flames, halt: m => halt(m), begin: () => begin(touch ? { pointerType: 'touch' } : null), pets: () => CR && CR.pets, tale: () => TA, regrid: () => regrid(), portal: () => portal, emit: id => emit(id), save: () => save(), once: k => TA.once(k), seen: k => TA.seen(k), speak: w => TA.speak(w), black: k => { fade = k; }, lampOff: () => { lamp = false; dimWait = 14; }, mark: () => STEPS.indexOf(marked()), lamp: () => lamp, me: () => ({ air: P.air, fly: wing }), hands: v => SG.hand(v), mate: () => NET && NET.seen(), kind: () => { try { return NET ? NET.kind() : +(localStorage.getItem('the-stag-below-hero') || 0) === 1 ? 1 : 0; } catch (e) { return 0; } } }), buildMeshes(), regrid();
 const SAYS = makeHeroTalk({ send: id => { if (NET) NET.scene(id); }, hurt: () => hurtK, busy: () => cinema(), dark: () => LEVEL === 7 || inside > .5, foes: () => CR ? [...CR.gobs, ...CR.far].filter(g => g.on && g.G.visible).map(g => g.G.position) : [], film: () => HALL ? HALL.now() : LEVEL === 7 && EYE7 ? EYE7.now() : null, coming: () => TOGETHER.waiting('hall') || TOGETHER.waiting('eye'), P, ev, snd, emit: id => emit(id), mate: () => NET && NET.seen(), name: h => HEROES[h === 'r' ? 1 : 0].name, kind: () => { try { return NET ? NET.kind() : +(localStorage.getItem('the-stag-below-hero') || 0) === 1 ? 1 : 0; } catch (e) { return 0; } } }); // hero-talk.js
 const L5_ = typeof L5 === 'undefined' ? null : L5; // level 5, or nothing
-const SG = makeSigns({ LX, P, cam, scene, snd, waterY, blocked, floorAt, lore, touch: marked, tale: () => TA, inside: () => inside, started: () => started, played: () => played, lamp: () => lamp, burnt, portal: () => portal, vigil: () => VG, calm: () => calm, stow: () => !!(L5_ && L5_.over && L5_.over.stow()), busy: () => !!(SIX && SIX.cine() || STAR4 && STAR4.cine() || L5_ && L5_.cine() || HALL && HALL.cine()), kind: () => { try { return NET ? NET.kind() : +(localStorage.getItem('the-stag-below-hero') || 0) === 1 ? 1 : 0; } catch (e) { return 0; } }, mate: () => NET && NET.seen(), me: () => ({ air: P.air, fly: fx.fly > 0 }), clock: () => T });
+const SG = makeSigns({ LX, P, cam, scene, snd, waterY, blocked, floorAt, lore, touch: marked, tale: () => TA, inside: () => inside, started: () => started, played: () => played, lamp: () => lamp, burnt, portal: () => portal, vigil: () => VG, calm: () => calm, stow: () => !!(L5_ && L5_.over && L5_.over.stow()), busy: () => !!(SIX && SIX.cine() || STAR4 && STAR4.cine() || L5_ && L5_.cine() || HALL && HALL.cine()), kind: () => { try { return NET ? NET.kind() : +(localStorage.getItem('the-stag-below-hero') || 0) === 1 ? 1 : 0; } catch (e) { return 0; } }, mate: () => NET && NET.seen(), me: () => ({ air: P.air, fly: wing }), clock: () => T });
 // The small ones with the skulls (kids.js). They keep quiet while something else is to be heard or seen.
 let calledAt = -99; if (typeof makeKids === 'function') { const { call } = snd; snd.call = (...a) => { const r = call(...a); if (r) calledAt = T; return r; };
   KIDS = makeKids({ P, cam, scene, snd, cell: cellAt, floorAt, mate: () => NET && NET.seen(), say: m => { if (NET && NET.mate()) NET.say(m); }, quiet: () => { const e = ESC ? ESC.state()[0] : '', near = (x, z, r) => Math.hypot(P.x - x, P.z - z) < r;
-    return inside > .3 || underTemple(P.x, P.z, P.y) ? 'temple' : fx.fly > 0 || P.y - groundH(P.x, P.z) > 4 ? 'high' : T - calledAt < 14 ? 'call' : /run|shut|scream|still/.test(e) || e === 'wait' && near(-1.6, -22.6, 30) ? 'three' : !TA.seen('final1') && near(14, 38, 12) ? 'well' : SG.D && SG.D.on && SG.D.age < 40 && near(SG.D.S.G.position.x, SG.D.S.G.position.z, 34) ? 'stag' : SAYS.talking() ? 'talk' : document.body.classList.contains('cine') || !$('page').hidden ? 'page' : ''; } }); }
+    return inside > .3 || underTemple(P.x, P.z, P.y) ? 'temple' : wing || P.y - groundH(P.x, P.z) > 4 ? 'high' : T - calledAt < 14 ? 'call' : /run|shut|scream|still/.test(e) || e === 'wait' && near(-1.6, -22.6, 30) ? 'three' : !TA.seen('final1') && near(14, 38, 12) ? 'well' : SG.D && SG.D.on && SG.D.age < 40 && near(SG.D.S.G.position.x, SG.D.S.G.position.z, 34) ? 'stag' : SAYS.talking() ? 'talk' : document.body.classList.contains('cine') || !$('page').hidden ? 'page' : ''; } }); }
 // The hall behind the bars (hall.js), and the spiders (spiders.js).
-if (typeof makeHall === 'function') HALL = makeHall({ answer: k => SAYS.moment(k, 0), talking: () => SAYS.talking(), items: () => items.size, need: NEED, all: SECRETS.length, portal: () => portal, renderer, P, cam, scene, snd, LX, puffMat, calm, ev, emit: id => emit(id), save: () => save(), black: k => { fade = k; }, busy: () => fx.fly > 0 || P.air, pet: first => { CR.rest(80); const q = CR.pets; if (!q.met) return; if (first) { q.x = P.x + (P.x > HALL2.x ? -.95 : .95); q.z = HALL2.bars + .85; q.y = P.y; q.yaw = Math.PI; } else { CR.odd(6, false); snd.cry(.55, false); } } });
+if (typeof makeHall === 'function') HALL = makeHall({ answer: k => SAYS.moment(k, 0), talking: () => SAYS.talking(), items: () => items.size, need: NEED, all: SECRETS.length, portal: () => portal, renderer, P, cam, scene, snd, LX, puffMat, calm, ev, emit: id => emit(id), save: () => save(), black: k => { fade = k; }, busy: () => { if (wing) setDown(); return wing || P.air; }, pet: first => { CR.rest(80); const q = CR.pets; if (!q.met) return; if (first) { q.x = P.x + (P.x > HALL2.x ? -.95 : .95); q.z = HALL2.bars + .85; q.y = P.y; q.yaw = Math.PI; } else { CR.odd(6, false); snd.cry(.55, false); } } });
 SPID = typeof SPIDERS === 'undefined' ? null : SPIDERS.make({ P, scene, snd, floorAt, blocked, waterY, level: LEVEL, loose: () => started && ev.has('hall'), over: () => !!portal });
 // Fire licks round a sigil that is a door, so that you can tell it from the ones that are only marks.
 const doorF = SEALS.flatMap(s => { const w = s.box.x1 - s.box.x0 > s.box.z1 - s.box.z0, r = 1.55; return Array.from({ length: 9 }, (_, i) => { const a = i * .698, f = new THREE.Sprite(flameM), h = Math.cos(a) * r, side = LIGHTS.find(l => l.seal === s.id); f.position.set(w ? s.x + h : lerp(s.x, side.x, .28), s.y + Math.sin(a) * r, w ? lerp(s.z, side.z, .28) : s.z + h); f.renderOrder = 7; scene.add(f); return { f, id: s.id, i }; }); });
@@ -690,7 +729,7 @@ function update(dt) {
   fade = Math.max(0, fade - dt * .6); postU.dark.value = fade;
   const m = MOODS[mood], k = 1 - Math.exp(-dt * 1.6);
   for (const n of ['fog', 'top', 'amb', 'sun', 'shaft']) for (let i = 0; i < 3; i++) cur[n][i] += (m[n][i] - cur[n][i]) * k; cur.far += (m.far - cur.far) * k; cur.moon += (m.moon - cur.moon) * k; const owl = fx.owl > 0 ? 1 : 0; owlK += (owl - owlK) * k;
-  const acid = CR ? CR.storm() * (1 - inside) : 0, sour = (a, b) => a.map((v, i) => lerp(v, b[i], acid * (fx.fly > 0 ? .2 : .4)) * 1); put(U.uFogOut, sour(cur.fog, [.10, .15, .05])); put(U.uAmb, cur.amb.map(v => v * (1 + owlK * .9))); put(U.uSun, cur.sun); put(skyU.uTop, sour(cur.top, [.05, .09, .03])); { const a = LV.ambIn || [.17, .2, .19]; U.uAmbIn.value.set(...a.map(v => v * (1 + owlK * 1.8))); } skyU.uMoon.value = cur.moon; U.uFar.value = cur.far * (1 + owlK); SG.dim(dt, skyU); if (STAR4) STAR4.sky(skyU); if (L5_) L5_.sky(skyU); if (VG) VG.sky(dt);
+  const acid = CR ? CR.storm() * (1 - inside) : 0, sour = (a, b) => a.map((v, i) => lerp(v, b[i], acid * (wing ? .2 : .4)) * 1); put(U.uFogOut, sour(cur.fog, [.10, .15, .05])); put(U.uAmb, cur.amb.map(v => v * (1 + owlK * .9))); put(U.uSun, cur.sun); put(skyU.uTop, sour(cur.top, [.05, .09, .03])); { const a = LV.ambIn || [.17, .2, .19]; U.uAmbIn.value.set(...a.map(v => v * (1 + owlK * 1.8))); } skyU.uMoon.value = cur.moon; U.uFar.value = cur.far * (1 + owlK); SG.dim(dt, skyU); if (STAR4) STAR4.sky(skyU); if (L5_) L5_.sky(skyU); if (VG) VG.sky(dt);
   inside += (LV.inside(P) - inside) * Math.min(1, dt * 4);
   // camera
   if (started) {
@@ -728,7 +767,7 @@ const pace = ms => { if (U.uRetro.value > .5 || fine < .45) return; frameN++; sp
 function frame(t) { if (window.GAME.hold) return; requestAnimationFrame(frame); const gone = t - last, dt = Math.min(.05, gone / 1000 || 0); last = t; if (riding === 2) return; if (gone < 1500) pace(gone); if (play || !started || riding) update(dt); if (MENU && !play) { if (started) postU.dark.value = fade = Math.max(0, fade - dt * .6); MENU.step(dt); } draw(); if (play) dim(dt); }
 
 /* ---------- start ---------- */
-window.GAME = { fine: FINE, menu: () => MENU, signs: () => SG, tale: () => TA, star: () => STAR4, esc: () => ESC, six: () => SIX, life: () => L5_, hall: () => HALL, spiders: () => SPID, kids: () => KIDS, ends: () => aim && aim.u, scene, ev, net: () => NET, rite: () => RITE, LV, lore, MAGIC, openRite, travel, arms: () => ARM, tips: () => TIPS, says: () => SAYS, vigil: () => VG, creatures: () => CR, wayBlue: () => way2, hides, snd, state, stroll, getAim: () => aim, toPath, pickPortal, items, inv, fx, burnt, cast, take, openPortal, nav, navAt, setMap, openBag, closeBag, burn, picks, regrid, portal: () => portal, PLACES, P, cam, update, draw, dim, blocked, floorAt, walk, keys, found, renderer, setMood: i => { setMood(i, true); Object.assign(cur, JSON.parse(JSON.stringify((({ fog, top, amb, sun, shaft, far, moon }) => ({ fog, top, amb, sun, shaft, far, moon }))(MOODS[i])))); }, lamp: v => { lamp = v; }, begin, hold: false };
+window.GAME = { fine: FINE, menu: () => MENU, signs: () => SG, tale: () => TA, star: () => STAR4, esc: () => ESC, six: () => SIX, life: () => L5_, hall: () => HALL, spiders: () => SPID, kids: () => KIDS, ends: () => aim && aim.u, scene, ev, net: () => NET, rite: () => RITE, LV, lore, MAGIC, openRite, travel, arms: () => ARM, tips: () => TIPS, says: () => SAYS, vigil: () => VG, creatures: () => CR, seekC, GOALS, seek: () => ({ wisp: WISP.info(), prints: LARK.info(), mesh: PRINTS.m }), road: () => ROAD, openRoad, wing: v => { if (v !== undefined) wing = v; return wing; }, rise, setDown, need: NEED, hides, snd, state, stroll, getAim: () => aim, toPath, pickPortal, items, inv, fx, burnt, cast, take, openPortal, nav, navAt, setMap, openBag, closeBag, burn, picks, regrid, portal: () => portal, PLACES, P, cam, update, draw, dim, blocked, floorAt, walk, keys, found, renderer, setMood: i => { setMood(i, true); Object.assign(cur, JSON.parse(JSON.stringify((({ fog, top, amb, sun, shaft, far, moon }) => ({ fog, top, amb, sun, shaft, far, moon }))(MOODS[i])))); }, lamp: v => { lamp = v; }, begin, hold: false };
 window.GAME.film = { fresh: () => LEVEL === 1 && !started && !found.size && played < 1, lock, say, go: () => requestAnimationFrame(frame), clear: () => { fade = 0; postU.dark.value = 0; }, leave: () => { save(); wiped = true; } }; // for film.js, the opening film
 // Two players (net.js): what the other one can do to this world, and what they need to know of it.
 // Puts the player beside a spot, if there is room.
@@ -741,11 +780,11 @@ function duo(fresh) {
       else if (k === 'burnt') { if (!SEALS.some(s => s.id === i)) return; burn(i); if (who) { snd.burn(); toast(`${who} burned a seal away.`); } if (CR) CR.opened(i); }
       else happen(i, !who, who); showFound(); save(); },
     setPortal(p, force) { if (portal) { if (force && Math.hypot(p.x - portal.x, p.z - portal.z) > 1) { portal = p; save(); location.reload(); } return; } started = true; openPortal(p); },
-    pose: () => ({ x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, play, fly: fx.fly > 0, air: P.air, lamp, touch: marked(), begun: started, done, share: CR && CR.share() }),
+    pose: () => ({ x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, play, fly: wing, air: P.air, lamp, touch: marked(), begun: started, done, share: CR && CR.share() }),
     shot: (a, b) => { ARM.show(a, b); if (Math.hypot(P.x - a[0], P.z - a[2]) < 25) snd.bolt(); }, hit: i => { if (CR && CR.gobs[i]) CR.hurt(CR.gobs[i]); }, rain: () => CR && CR.startStorm(), wake: () => VG && VG.wake(), mateStep: (dt, m) => CR && CR.mate(dt, m), reveal: revealMate,
     lit: g => g.traverse(o => { o.frustumCulled = false; }), myHero() { if (STAR4) STAR4.dress(); }, go(code) { save(); if (!SLOT) try { const b = KEY + 'with-' + code + '-bag'; if (!localStorage.getItem(b)) localStorage.setItem(b, JSON.stringify({ lore: { known: lore.known, gifts: {} }, inv, arm: ARM.met ? ARM.n : undefined, tale: TA.state() })); } catch (e) {} wiped = true; location.reload(); }, home() { save(); wiped = true; window.name = ''; location.reload(); },
     extra: m => { if (KIDS) KIDS.hear(m); }, goTo, film: id => { if (/^cry[0-3]$/.test(id)) SAYS.cry(+id[3], true); else TOGETHER.join(id); },
-    changed() { if (NET && NET.both() && RITE) { RITE.leave(); RITE = null; } else if (RITE && !$('rite').hidden) RITE.draw(); if (NET) NET.paint(); }, leaveOn() { travel(LEVEL + 1); } });
+    changed() { if (NET && NET.both() && RITE) { RITE.leave(); RITE = null; } else if (RITE && !$('rite').hidden) RITE.draw(); if (NET) NET.paint(); }, leaveOn() { unspell(); travel(LEVEL + 1); } });
   // portraits for the two heroes
   document.querySelectorAll('#heroes canvas' + (LEVEL === 1 ? ',#who canvas' : '')).forEach((c, n) => { const i = n % 2, q = heroPicture(renderer, i, c.width, c.height), keep = {}; for (const u of ['uAmb', 'uSun', 'uFogOut', 'uAmbIn']) keep[u] = U[u].value.clone(); const far = U.uFar.value, lp = U.uLP.value[0].clone(), lc = U.uLC.value[0].clone(); U.uAmb.value.set(.42, .46, .5); U.uSun.value.set(.34, .3, .24); U.uFar.value = 60; U.uLP.value[0].set(1.5, 2.2, 2.6, 9); U.uLC.value[0].set(.4, .3, .18);
     renderer.setRenderTarget(q.rt); renderer.clear(); renderer.render(q.sc, q.cam); const px = new Uint8Array(q.W * q.H * 4); renderer.readRenderTargetPixels(q.rt, 0, 0, q.W, q.H, px); renderer.setRenderTarget(null); q.rt.dispose(); c.width = q.W; c.height = q.H; const g = c.getContext('2d'), im = g.createImageData(q.W, q.H); for (let y = 0; y < q.H; y++) for (let x = 0; x < q.W; x++) { const a = (y * q.W + x) * 4, b = ((q.H - 1 - y) * q.W + x) * 4; for (let k = 0; k < 3; k++) im.data[a + k] = 255 * Math.pow(px[b + k] / 255, .9); im.data[a + 3] = 255; } g.putImageData(im, 0, 0);

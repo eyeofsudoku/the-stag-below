@@ -6,7 +6,7 @@ const TIP_CARDS = {
   goal: ['The way out', 'Find every location and most of the hidden items, and a portal opens. [M] shows the map, [I] opens your bag.', 'Find every location and most of the hidden items, and a portal opens. The buttons at the top show the map and your bag.'],
   lantern: ['Your lantern is lit', 'It is very dark here. [F] turns the lantern off, and on again.', 'It is very dark here. Tap Lantern to turn it off, and on again.'],
   magic: ['A magic is ready', 'Press [#] for *. A sign at the bottom lights up when you carry all that its magic needs.', 'Tap the glowing sign at the top for *. A sign lights up when you carry all that its magic needs.'],
-  fly: ['You can fly', 'Look where you want to go and walk. [Space] takes you higher. Land before the time runs out.', 'Look where you want to go and walk. Jump takes you higher. Land before the time runs out.'],
+  fly: ['You can fly', 'Look where you want to go and walk. [Space] takes you higher. On the ground you walk again, and [Space] twice lifts you off.', 'Look where you want to go and walk. Jump takes you higher. On the ground you walk again, and Jump twice lifts you off.'],
   seal: ['A burning sigil', 'It keeps the way shut. The magic Ember touch burns it away. Your bag [I] shows what you need for it.', 'It keeps the way shut. The magic Ember touch burns it away. Your bag shows what you need for it.'],
   pack: ['Goblins', 'Stay close to your gremlin. It steps in front of you and drives them off.'],
   fountain: ['Blue fountains', 'Step close to one, and energy flows into your hand. You will need it. The map [M] shows them in blue.', 'Step close to one, and energy flows into your hand. You will need it. The map shows them in blue.'],

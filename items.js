@@ -6,14 +6,17 @@ const STUFF = {
 };
 const GROUND = { leaf: 'leaf', mud: 'sand', water: 'sand', stone: 'dust', wood: 'dust' }; // what you gather by hand on each kind of ground
 // The first three are known from the start. The others are stars on the magic map: at the end of a level you give one found item to light one.
-const MAGIC = [
-  { id: 'fly', name: 'Crow flight', need: { match: 3, feather: 1 }, time: 120, base: 1, text: 'Fly for 2 minutes. Look where you want to go, Space to rise.', on: 'You are lighter than the fog. Look up and walk.' },
-  { id: 'sight', name: 'Stag sight', need: { dust: 3, mushroom: 1 }, time: 60, base: 1, text: 'Hidden things nearby glow through walls for 1 minute.', on: 'What was hidden is glowing.' },
-  { id: 'ember', name: 'Ember touch', need: { match: 1, sand: 2, leaf: 2 }, time: 45, base: 1, text: 'Your hands burn for 45 seconds. Walk up to a burning sigil.', on: 'Your hands are burning. Find a sigil.' },
-  { id: 'owl', name: 'Owl eyes', need: { dust: 2, feather: 1 }, time: 120, text: 'The dark opens for 2 minutes. You see twice as far, even underground.', on: 'The dark opens its eyes, and so do you.' },
-  { id: 'leap', name: "Hare's leap", need: { leaf: 3, feather: 1 }, time: 90, text: 'Jump three times as high for 90 seconds. You land softly.', on: 'Your feet forget the ground. Press Space.' },
-  { id: 'wolf', name: 'Wolf run', need: { sand: 2, mushroom: 1 }, time: 90, text: 'Run almost twice as fast for 90 seconds.', on: 'Something runs beside you, inside you.' },
-  { id: 'wisp', name: 'Wisp call', need: { dust: 2, match: 1 }, time: 60, text: 'For 1 minute, a small blue light leads you to the nearest hidden item.', on: 'A small light wakes. Follow it.' }
+const MAGIC = [ // each lasts from the moment you make it until you leave the level
+  { id: 'fly', name: 'Crow flight', need: { match: 3, feather: 1 }, base: 1, text: 'You can fly in this level. Look where you want to go. On the ground you walk again; jump twice to take off.', on: 'You are lighter than the fog. Look up and walk.' },
+  { id: 'sight', name: 'Stag sight', need: { dust: 3, mushroom: 1 }, base: 1, text: 'Hidden things nearby glow through walls.', on: 'What was hidden is glowing.' },
+  { id: 'ember', name: 'Ember touch', need: { match: 1, sand: 2, leaf: 2 }, base: 1, text: 'Your hands burn. Walk up to a burning sigil and it is gone.', on: 'Your hands are burning. Find a sigil.' },
+  { id: 'owl', name: 'Owl eyes', need: { dust: 2, feather: 1 }, text: 'The dark opens. You see twice as far, even underground.', on: 'The dark opens its eyes, and so do you.' },
+  { id: 'leap', name: "Hare's leap", need: { leaf: 3, feather: 1 }, text: 'You jump three times as high and land softly.', on: 'Your feet forget the ground. Press Space.' },
+  { id: 'wolf', name: 'Wolf run', need: { sand: 2, mushroom: 1 }, text: 'You run almost twice as fast.', on: 'Something runs beside you, inside you.' },
+  { id: 'wisp', name: 'Wisp call', need: { dust: 2, match: 1 }, text: 'A small blue light leads you to hidden items, then to places you have missed, then to the portal.', on: 'A small light wakes. Follow it.' },
+  { id: 'raven', name: "Raven's road", need: { feather: 2, dust: 1 }, text: 'Choose a place you have already found, and you are there.', on: 'The ravens know the way.' },
+  { id: 'prints', name: "Lark's footprints", need: { sand: 3, match: 1 }, text: 'Small glowing prints lead you to the places you have not found yet.', on: 'Someone small walked here. Follow her.' },
+  { id: 'bear', name: "Bear's hide", need: { leaf: 3, mushroom: 2 }, text: 'Nothing knocks you down, and no hit costs you energy or life.', on: 'Something heavy and warm lies on your shoulders.' }
 ];
 /* 24 x 24 icons, drawn once and used in the world and in the inventory */
 const ICON = {}, ICON_URL = {};

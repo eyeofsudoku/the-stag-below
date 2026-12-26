@@ -216,6 +216,7 @@ const LV = {
   portalAt: { x: 0, y: 0, z: -12 }, portalOn: () => !!L5 && L5.ready(), noRing: true, below: p => p.z < 5, noTune: true,  out: () => false,
   solid(x, z) { if (z < .9) return Math.abs(z) < 1.8 && Math.abs(x) < 2.2 - .34 ? !ST7.open : !ST7.open || z < ROAD.end || Math.abs(x) > lerp(ROAD.w, 4.2, clamp((-20 - z) / 11)) || z > -1.2; if (z < 1.6 && Math.abs(x) < 1.86) return false; return !inR7(x, z); },
   roof(x, z) { if (z < 1.1) return z > -1.2 ? 4 : 60; const r = inR7(x, z, 0); if (!r) return 4; if (up7(x, z)) return r[4] + RISE; return r === ROOMS[7] && Math.abs(x) > COLX - 1 ? 24 : r[4]; },
+  capAt: (x, z) => Math.max(0, LV.floor(x, z)) + 2.4, // the first rooms lie higher than the temple
   floor: (x, z) => z < 1 ? FLOOR7(x, z) : (up7(x, z) ? RISE : Math.abs(x) < STAIR.w + .5 && z > STAIR.z0 && z <= 62 ? RISE * clamp((z - STAIR.z0) / (STAIR.z1 - STAIR.z0)) : 0) + (z > 64 && z < 75.5 && Math.abs(x) < 6.6 ? -.42 * smooth((z - 64) / 1.7) * smooth((75.5 - z) / 1.7) : 0),
   inside: () => 1, surf: p => p.x < -12 && p.z > 85 ? 'leaf' : Math.abs(p.x) > 12 && p.z > 74.5 ? 'mud' : 'stone', brook: p => p.z < 0 ? clamp((-p.z - 6) / 12) * .25 : clamp(1 - Math.hypot(p.x, p.z - 70) / 10) * .6, event: (id, quiet, who) => { if (L5) L5.event(id, quiet, who); },
   mist: () => [range(-14, 14), range(-46, -18)], motes: [0, 38], shaft: [0, -60, -36], lights: [], crows: () => [0, 60, 40],

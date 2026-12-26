@@ -1,13 +1,11 @@
 // level1.js: The Stag Below, level 1. Its secrets, hiding spots, places and light.
-// The 24 secret items, one hidden in each location: id, name, icon. Saved games use the ids, so never reuse or renumber them.
+// The 15 secret items: id, name, icon. Saved games use the ids, so never reuse or renumber them. There were 24; the ids 5, 14, 26, 28, 32, 40, 46, 48 and 49 are retired.
 // Where each one is hidden: see hides.js.
 const SECRETS = [
-  [0, 'Ferryman\'s coin', 'coin'], [1, 'First antler', 'antler'], [5, 'Tower ring', 'ring'], [7, 'Weeping mask', 'mask'],
-  [13, 'Broken tablet', 'tablet'], [14, 'Warm ring', 'ring'], [16, 'Mask of the sky', 'mask'], [22, 'Ring of the summit', 'ring'],
-  [26, 'Mask in the grass', 'mask'], [23, 'Gold cup', 'cup'], [28, 'Communion cup', 'cup'], [27, 'Abbey bell', 'bell'],
-  [32, 'Garden cup', 'cup'], [33, 'The hidden figure', 'idol'], [35, 'Ring within the ring', 'ring'], [49, 'Tablet of the cliff', 'tablet'],
-  [48, 'Laughing mask', 'mask'], [37, 'Lily bead', 'bead'], [42, 'Oak idol', 'idol'], [43, 'Wishing coin', 'coin'],
-  [44, 'Gravedigger\'s key', 'key'], [46, 'Traveller\'s cup', 'cup'], [47, 'Shed antler', 'antler'], [40, 'Spring tablet', 'tablet']
+  [0, 'Ferryman\'s coin', 'coin'], [1, 'First antler', 'antler'], [7, 'Weeping mask', 'mask'], [13, 'Broken tablet', 'tablet'],
+  [16, 'Mask of the sky', 'mask'], [22, 'Ring of the summit', 'ring'], [23, 'Gold cup', 'cup'], [27, 'Abbey bell', 'bell'],
+  [33, 'The hidden figure', 'idol'], [35, 'Ring within the ring', 'ring'], [37, 'Lily bead', 'bead'], [42, 'Oak idol', 'idol'],
+  [43, 'Wishing coin', 'coin'], [44, 'Gravedigger\'s key', 'key'], [47, 'Shed antler', 'antler']
 ];
 // Feathers and mushrooms, only where crows sit and damp gathers. They grow back. Matches are in the urns (hides.js).
 const LYING = [
@@ -18,31 +16,22 @@ const LYING = [
 // Inside is either a secret's id (see items.js) or 'match' for a box of three matches.
 // eslint
 const HIDES = [
-  // one secret in each of the 24 locations
+  // the 15 secrets, never two in one location
   ['stone', pathX(22) + 1.1, 18.5, -.5, S_, 0],      // the old bridge, underneath, on a pier
   ['leaves', 24.9, -4.4, 1, 0, 1],                   // the stone circle, behind a standing stone
-  ['stone', -29.6, 30.8, 4.6, S_, 5],                // the fallen tower, at the top of its stairs
   ['urn', 11.5, -11.75, 2.6, 0, 7],                  // the temple court, behind the end of the wall
   ['stone', 2.6, -79.8, -.2, E_, 13],                // the hall, in the side of the stag's seat
-  ['stone', 18.01, -66.2, -1.2, E_, 14],             // someone was here
   ['leaves', .2, -79.1, 14, 0, 16],                  // the garden above, behind the pedestal
   ['urn', 40, 42, 16.6, 0, 22],                      // the moss pagoda, on its roof
-  ['leaves', 56, 9.2, 1, 0, 26],                     // the rune gate, round the back
   ['chest', 58.3, 2, 2, W_, 23],                     // the sealed vault
-  ['stone', -46, 66, .95, S_, 28],                   // the broken abbey, behind the altar
   ['urn', -43.1, 67.2, 9.4, 0, 27],                  // the bell ledge
-  ['stone', -40.4, .2, 1.3, E_, 32],                 // the cloister, in a pillar
   ['chest', -34, -13.2, 2.7, S_, 33],                // the hidden niche
   ['slab', -54, 11.6, 1.5, 0, 35],                   // the sleeping ring
-  ['stone', 36, -30.6, 13.55, N_, 49],               // the cliff gate, behind the pedestal
-  ['urn', -59, -6.7, 1, 0, 48],                      // the green arch, behind its wing
   ['slab', 25, 72, .3, 0, 37],                       // the drowned garden, on the mossy stone
   ['leaves', -12.5, 75.5, .8, 0, 42],                // inside the hollow oak
   ['stone', 14.38, 36.45, .82, N_, 43],               // the well, on the far side
   ['stone', -19.7, 58.4, 1.75, N_, 44],                 // the leaning graves, behind the crypt
-  ['log', 20.6, 59.8, .8, .5, 46],                   // the cold camp, behind the tent
   ['log', -18, 10.6, .8, 2.2, 47],                   // the crow tree
-  ['urn', 60.2, 15.7, .5, 0, 40],                    // the spring, beside the falling water
   // matches, which are back in place a while after you leave
   ['urn', 14.9, 58, .8, 0, 'match'], ['urn', 24.4, -73.8, -1.6, 0, 'match'], ['urn', -43.2, 65.4, .8, 0, 'match'], ['urn', 42.6, 44.6, 2.9, 0, 'match'], ['urn', -28.6, 5.6, .8, 0, 'match'], ['urn', -25.6, 35.8, .8, 0, 'match'],
   ['urn', 11.9, -79.8, -1.6, 0, 'match'], ['urn', 12.2, -37.2, 3.4, 0, 'match'], ['urn', 10.6, -70, 14, 0, 'match'], ['leaves', 38.9, -29.4, 13.4, 0, 'match'], ['log', 4.6, 50.6, 1, 1, 'match']
