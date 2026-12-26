@@ -82,7 +82,7 @@ function makeLevel5(C) {
   const OVER = { k: 49, from: -14.6, full: -30.5, go: -32 }, overAt = () => ({ x: cam.position.x, y: cam.position.y + .13, z: cam.position.z + OVER.k, yaw: P.yaw, pitch: P.pitch, fov: 68 }); let overT = 0, overOn = false;
   const overK = () => eyes && eyes.seen() && !eyes.cine() && !rideOn ? ease(-P.z, -OVER.from, -OVER.full) : 0;
   function overStep() { const k = overK(), dt = clamp(T - overT, 0, .05); overT = T; if (k > 0 || overOn) RIDE7.ghost(overAt(), k, dt); overOn = k > 0; }
-  let beatK = 0, trig = false;
+  const FLOOR_MIRROR = false; let beatK = 0, trig = false;
   function step(dt, t, play) { T = t; S.load(); if (play) showLaid(); const room = near7();
     if (play && !cine && !ev.has('h7run') && P.z < 61 && inTemple(P) && C.me().fly) { C.land(); C.tip('land7', 'The air in here does not carry you.', 20); }
     if (play && !cine && !ev.has('h7run') && P.z < 59.9 && inTemple(P) && !P.air && S.ready !== false) { C.emit('h7run'); }
@@ -90,7 +90,7 @@ function makeLevel5(C) {
     if (crowd.on) { const k = room ? 1 : 0; if (k || crowd.t >= 0) { let q = Math.min(Math.max(dt, cine ? cine.t - crowd.t : 0), .5); while (q > 1e-4) { const h = Math.min(q, 1 / 30); crowd.step(h, T, P); q -= h; } } if (!cine && crowd.t > FL7.cut) crowd.show(false); }
     if (!cine && crowd.t >= 0 && !dark && crowd.t > FL7.cut) finale(true);
     herStep(); womanStep(); light(dt); edgeStep(dt, play); roadStep(dt, play); if (play && !cine && !(eyes && eyes.cine())) { beatK = P.z < 1 ? .55 : dark ? .42 : .30; snd.heart(dt, beatK); } else if (cine && cine.t < FL7.first) snd.heart(dt, .5); }
-  function reflect(r) { const room = near7(); const on = room && cam.position.y > .1; LIT7.uMirK.value = on ? 1 : 0; const vis = room || P.z < 78 && P.z > 8 && Math.abs(P.x) < 60; crowd.draw(cam, T, crowd.on && vis); for (const m of [rib, flames, motes, breath, her.mesh]) m.visible = vis && (m !== her.mesh || herOn); if (on) mir.draw(r); GL.draw(r); overStep(); }
+  function reflect(r) { const room = near7(); const on = FLOOR_MIRROR && room && cam.position.y > .1; LIT7.uMirK.value = on ? 1 : 0; const vis = room || P.z < 78 && P.z > 8 && Math.abs(P.x) < 60; crowd.draw(cam, T, crowd.on && vis); for (const m of [rib, flames, motes, breath, her.mesh]) m.visible = vis && (m !== her.mesh || herOn); if (on) mir.draw(r); GL.draw(r); overStep(); }
   function sky() { const out = P.z < .8 && !cine; if (!out) { U.uAmbIn.value.set(...(near7() ? [.030, .024, .024] : [.060, .050, .052])); U.uFar.value = near7() ? 210 : Math.max(U.uFar.value, 70); } }
   function event(id, quiet, who) { if (id === 'h7eye' && quiet) EYE7.load(true); if (id === 'h7run' && !quiet) { if (who) TOGETHER.join('run'); else if (inTemple(P, 3) && !cine) begin(); else if (crowd.t < 0) { crowd.t = 0; crowd.cue(FL7); } } if (id === 'h7run' && quiet) finale(true); if (id === 'h7dark' && !cine && !TOGETHER.waiting('run')) finale(true); }
   return { uses, step, camera, sky, event, reflect, cine: () => !!cine || !!(eyes && eyes.cine()) || !!rideOn, hold: () => !!cine || !!(eyes && eyes.cine()) || !!rideOn, map: () => null, quiet: () => !!cine || ev.has('h7run'), ready: () => ev.has('h7run') && !cine, gateOpen, eye: eyes, over: { stow: () => overK() > .08 },

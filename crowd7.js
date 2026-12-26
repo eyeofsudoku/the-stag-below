@@ -1,3 +1,5 @@
+// who runs how: recording, share of the crowd, pace, farthest way to the door in metres (the slow ones stand near a door, or they would be late)
+const WHO7 = [[4, .11, 1, 99], [5, .11, 1, 99], [0, .07, 1, 99], [1, .07, 1, 99], [2, .07, 1, 99], [6, .13, 1, 99], [7, .12, 1, 99], [8, .13, 1, 99], [11, .07, 1.3, 99], [9, .05, .9, 40], [10, .07, .8, 32]];
 const FOLK7 = (() => {
   const JO = ['hip', 'chest', 'head', 'upR', 'loR', 'upL', 'loL', 'ulR', 'llR', 'ulL', 'llL'], PA = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9];
   const AT = JO.map(n => CROWD_DATA['crowd-near'].J[n]);
@@ -14,6 +16,8 @@ const FOLK7 = (() => {
   const FEAR = [w => { arm(1.78 + w, -.12, 0, 1.72 - w, 0, 0); turn(o.head, -.20, w, 0); turn(o.chest, -.10, 0, w * .5); }, w => { arm(.10, -1.62 + w, -.30, 0, -1.25 - w, -.35); turn(o.head, .16, .42, w); turn(o.chest, -.10, .30, 0); }, w => { arm(.34, -.62 + w, -.25, 0, -2.05 - w, -.42); turn(o.head, -.10, w, .08); turn(o.chest, .10, 0, 0); }, w => { arm(2.30 + w, -.25, 0, .55 - w * 2, -.2, 0); turn(o.head, -.26, w * 2, 0); turn(o.chest, -.16, 0, w); }];
   FEAR.forEach((f, i) => bake('f' + i, 16, .34, 0, p => { f(.045 * Math.sin(p * 6.28319) + .02 * Math.sin(p * 18.85 + i)); turn(o.ulR, -.16, 0, 0); turn(o.llR, .18, 0, 0); turn(o.ulL, .30, 0, 0); turn(o.llL, .22, 0, 0); return [0, -.022, -.05]; }));
   for (const [id, n, len, k] of [['r4', 'run1', 2.44, 0], ['r5', 'run2', 2.46, 3]]) bake(id, 30, MOVES.sec(n), len, p => { const h = MOVES.put(o, n, p), a = Math.sin(p * 6.28319); arm(k ? 2.25 + a * .30 : 1.80 + a * .10, -.20 + a * .22, 0, k ? .70 - a * .4 : 1.66, k ? -.25 : 0, 0); return [h[0], h[1], 0]; });
+  // more runs, from runs7.js: every joint's turn in the world as four small numbers
+  RUNS7.forEach(([sec, len, b, hips], i) => { const q = Int8Array.from(atob(b), s => s.charCodeAt(0)), W = JO.map(() => new THREE.Quaternion()), V = new THREE.Quaternion(); const n = hips.length / 3; bake('r' + (6 + i), n, sec, len, p => { const f = Math.round(p * n); JO.forEach((k, j) => { const e = (f * 11 + j) * 4; W[j].set(q[e], q[e + 1], q[e + 2], q[e + 3]).normalize(); o[k].quaternion.copy(W[j]); if (PA[j] >= 0) o[k].quaternion.premultiply(V.copy(W[PA[j]]).invert()); }); return [0, 1, 2].map(k => hips[f * 3 + k] / 1000); }); });
   const H = DATA.length / 132, tex = new THREE.DataTexture(new Float32Array(DATA), 33, H, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true; tex.minFilter = tex.magFilter = THREE.NearestFilter;
   // the shapes come from crowd-data.js: near, far, and the woman in white. Each point follows two joints at most.
   function body(name) {
@@ -50,7 +54,7 @@ function makeCrowd(scene, want) {
     L.push({ i, x, z, x0: x, z0: z, yaw: 0, g: best, lane: (rn() - .5) * 4.4, side: rn() < .5 ? -1 : 1, v: 0, vx: 0, vz: 0, top: 2.9 + rn() * 1.5, clip: rn() * 3 | 0, ph: rn() * 6, sp: rn(), size: .94 + rn() * .13, co: c, look: 0, mix: 0, st: 0, go: 0, dark: 1, w, D, noise: rn() }); });
   const mt = FOLK7.material(), near = FOLK7.flock(FOLK7.body('crowd-near'), 240, mt), far = FOLK7.flock(FOLK7.body('crowd-far'), L.length, FOLK7.material('crowd-far')); scene.add(near.mesh, far.mesh);
   const sg = new THREE.InstancedMesh(new THREE.CircleGeometry(.42, 10).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, vertexShader: 'varying vec2 v; void main(){ v=position.xz/.42; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; void main(){ float d=1.-dot(v,v); gl_FragColor=vec4(.02,.008,.005,.62*d); }' }), L.length); sg.frustumCulled = false; sg.renderOrder = 1; scene.add(sg);
-  for (const a of L) { a.fk = (a.noise * 97 | 0) % 4; if (a.w > .52) a.clip = 4 + (a.i & 1); }
+  for (const a of L) { a.fk = (a.noise * 97 | 0) % 4; if (!a.own) { let u = a.noise * 613 % 1, k = 0; while (k < WHO7.length - 1 && (u -= WHO7[k][1]) > 0) k++; if (a.D > WHO7[k][3]) k = 5 + a.i % 3; a.clip = WHO7[k][0]; a.top *= WHO7[k][2]; } }
   const S = { L, near, far, shade: sg, on: true, t: -1, gone: 0, me: null, detail: 1 }, CS = 1.0, grid = new Map(), f3 = new THREE.Vector3();
   const reset = () => { for (const a of L) { a.x = a.x0; a.z = a.z0; a.st = 0; a.v = a.vx = a.vz = 0; a.dark = 1; a.mix = 0; a.look = 0; a.fr = 0; a.yaw = Math.atan2(HX - a.x, HZ - 6 - a.z); } S.t = -1; S.gone = 0; };
   const cue = C => { S.scream = C.scream || 0; S.first = C.first; for (const a of L) { a.go = C.first + Math.min(3.4, Math.hypot(a.x - S.eye.x, a.z - S.eye.z) / 15) + a.w * a.w * a.w * 7; if (a.own) { a.go = C.first + .1; } } };
