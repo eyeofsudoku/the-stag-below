@@ -43,6 +43,6 @@ function makeHero(kind) {
   return S;
 }
 // A small portrait for the menu, painted with the game's own renderer.
-function heroPicture(renderer, kind) {
-  const W = 150, H = 200, rt = new THREE.WebGLRenderTarget(W, H), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, W / H, .1, 20), h = makeHero(kind); sc.background = new THREE.Color(.05, .075, .07); h.pose(1, .6, { lamp: true }); h.G.rotation.y = kind ? .45 : -.45; sc.add(h.G); cam.position.set(0, 1.42, 3); cam.lookAt(0, 1.16, 0); return { rt, sc, cam, W, H };
+function heroPicture(renderer, kind, W, H) {
+  const rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, W / H, .1, 20), h = makeHero(kind); sc.background = new THREE.Color(.05, .075, .07); h.pose(1, .6, { lamp: true }); h.G.rotation.y = kind ? .45 : -.45; sc.add(h.G); cam.position.set(0, 1.42, 3); cam.lookAt(0, 1.16, 0); return { rt, sc, cam, W, H };
 }

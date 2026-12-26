@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The Stag Below</title>
-<meta name="claude:search" content="A first-person walking game in eight levels, in a dark forest and the places below it. Find locations and hidden items, gather ingredients for magic, fly, and light new magics on a map between levels. For one player, or for two with a code on its public page. For computers, phones and tablets.">
+<meta name="claude:search" content="A first-person walking game in eight levels, in a dark forest and the places below it. Find locations and hidden items, gather ingredients for magic, fly, and light new magics on a map between levels. For one player. For computers, phones and tablets.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Metamorphous&family=Alegreya+Sans:wght@400;500;700&family=La+Belle+Aurore&display=swap">
 <style>
@@ -59,19 +59,30 @@ body:has(#menu:not([hidden])) :is(#place,#pz,#th-pz,#pad){display:none!important
 <div class="row"><button id="t-reset">Start level over</button><button id="zero" aria-expanded="false" aria-controls="zero-ask">Start the whole game over</button></div>
 <div id="zero-ask" role="group" aria-labelledby="zero-q" hidden><p id="zero-q">Erase all levels, your bag and everything you found? The game starts from zero. This can't be undone.</p><div class="row"><button id="zero-yes">Yes, erase everything</button><button id="zero-no">No, keep it</button></div></div>
 </details>
+<details id="admin"><summary>Admin</summary>
+<div id="ways"></div>
 <details id="duo" hidden><summary>Play together</summary>
 <span class="lab">Your hero</span><div class="row" id="heroes"><button><canvas width="150" height="200"></canvas>Wren</button><button><canvas width="150" height="200"></canvas>Rook</button></div>
 <label class="lab">Your name<input id="duo-name" type="text" maxlength="14" autocomplete="off" placeholder="optional"></label>
 <div id="duo-off"><div class="row"><button id="duo-host">Invite someone</button></div><label class="lab" for="duo-in">Or type the code you were given</label><div class="row"><input id="duo-in" type="text" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code"><button id="duo-join">Join</button></div><p id="duo-note" aria-live="polite"></p></div>
 <div id="duo-on" hidden><p>Your code <b id="duo-code"></b><button id="duo-link">Copy invitation link</button></p><p id="duo-say" role="status"></p><div class="row"><button id="duo-go" hidden>Go to them</button><button id="duo-leave">Stop playing together</button></div></div>
 </details>
-<details id="admin"><summary>Admin</summary>
-<div id="ways"></div>
 <span class="lab">Light</span>
 <div class="row" id="moods"><button data-m="0">Morning fog</button><button data-m="1">Green dusk</button><button data-m="2">Moonlight</button></div>
 <div class="row"><button id="t-stuff">Fill my bag</button><button id="t-portal">Open the portal</button><button id="t-lev">Go to level 2</button></div><p id="t-note" aria-live="polite"></p></details>
-</div></div>
+</div>
+<div id="who" role="dialog" aria-labelledby="who-q" hidden><p>Who goes into the forest?</p><h2 id="who-q">Wren or Rook?</h2>
+<div id="who-two"><button class="hero"><canvas width="420" height="560"></canvas>Wren</button><button class="hero"><canvas width="420" height="560"></canvas>Rook</button></div>
+<button id="who-back">Back</button></div>
+</div>
 <style>
+#panel[hidden],#who[hidden]{display:none}
+#who{margin:auto;padding:20px 20px 112px;text-align:center}#who p{margin:0;font-size:19px;color:#c4cab4}#who h2{font:400 clamp(30px,5vw,44px)/1.15 Metamorphous,Georgia,serif;margin:2px 0 18px}
+#who-two{display:flex;justify-content:center;gap:clamp(12px,3vw,32px);margin-bottom:16px}
+#who .hero{padding:0 0 10px;font:400 24px/1.6 Metamorphous,Georgia,serif;background:#0d140fe6;overflow:hidden}#who .hero canvas{display:block;height:min(48vh,440px,56vw);aspect-ratio:3/4;margin-bottom:8px}
+#who .hero:hover,#who .hero:focus-visible{background:var(--ink);color:#141a14;border-color:var(--ink)}#who-back{background:none;border-color:transparent;color:#c4cab4}
+body:has(#who:not([hidden])) #sung{left:0;right:0;bottom:16px;width:auto;max-width:none;padding:0 14px;text-align:center;background:none}
+@media(max-height:480px){body:has(#who:not([hidden])) #sung{left:calc(50% + 165px);right:8px;bottom:20px;padding:0}body:has(#who:not([hidden])) #sung b{font-size:20px}#who{padding:8px 20px}#who h2{margin-bottom:8px;font-size:26px}#who p{display:none}#who-two{margin-bottom:4px}#who .hero{font-size:19px;padding-bottom:4px}#who .hero canvas{height:min(48vh,440px,56vw);margin-bottom:4px}}
 #duo input[type=text]{display:block;width:100%;height:44px;padding:0 12px;background:#0d140f;border:1px solid #6d7b66;user-select:text;-webkit-user-select:text}#duo .row{align-items:center}#duo #duo-in{width:9ch;flex:1;max-width:180px;font-size:22px;letter-spacing:.14em;text-transform:uppercase}
 #duo [hidden],#mate[hidden]{display:none}#duo-code{display:block;font:400 40px/1.2 Metamorphous,Georgia,serif;letter-spacing:.12em;color:#ffc27a;user-select:text;-webkit-user-select:text}#duo-say{color:#c9ffe4;min-height:1.5em}#duo .lab{margin:10px 0 6px}
 #heroes button{display:grid;justify-items:center;gap:2px;padding:6px 6px 8px;height:auto}#heroes canvas{width:112px;height:150px;image-rendering:pixelated}
@@ -151,7 +162,7 @@ img{image-rendering:pixelated}#toast img{width:30px;height:30px}
 <div id="touch"><div id="stick"><div id="nub"></div></div><div id="tb"><button id="ts" hidden>Shoot</button><button id="te">Take</button><button id="tl">Lantern</button><button id="tj">Jump</button></div><div id="tp"><button id="tm">Map</button> <button id="ti">Bag</button> <button id="tpp">Pause</button></div></div>
 <script>
 // Every update carries a new number (stamp.sh), and every file is asked for by it, so a browser never mixes old files with new ones.
-const VERSION = '261226131231', FRESH = /\.github\.io$/.test(location.hostname) ? '?v=' + VERSION : '';
+const VERSION = '261226133305', FRESH = /\.github\.io$/.test(location.hostname) ? '?v=' + VERSION : '';
 if (FRESH) fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { // an old copy of this page: fetch the new one, once, unless someone is already walking
   t = t.trim(); if (!t || t === VERSION || sessionStorage.getItem('the-stag-below-asked') === t || document.getElementById('menu').hidden) return;
   sessionStorage.setItem('the-stag-below-asked', t); return fetch(location.href, { cache: 'reload' }).then(() => { if (!document.getElementById('menu').hidden) location.reload(); });
@@ -166,6 +177,7 @@ document.write('<script src="phone-sound.js' + FRESH + '"><\/script>');
 document.write('<script src="levels.js' + FRESH + '"><\/script>');
 document.write('<script src="zero.js' + FRESH + '"><\/script>');
 document.write('<script src="menu-song.js' + FRESH + '"><\/script>');
+document.write('<script src="who.js' + FRESH + '"><\/script>');
 document.write('<script src="film.js' + FRESH + '"><\/script>');
 </script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>

@@ -31,7 +31,7 @@
   let have = false, on = false, walked = false;
   const due = () => !walked && alone() && (fresh() || !saw && !onTheWay); // does the film come after the click on start?
   // Is there a film? Look at the first bytes only; load the rest at once if it is about to be needed.
-  { const c = new AbortController(); fetch(name(hero()), { signal: c.signal }).then(r => { have = isFilm(r); c.abort(); if (!have) return; again.hidden = !saw; const ready = () => { if (go.disabled) return setTimeout(ready, 200); if (!GAME.film) { have = false; again.hidden = true; return; } if (due() && !web) load(hero()); }; ready(); }).catch(() => {}); }
+  { const c = new AbortController(); fetch(name(hero()), { signal: c.signal }).then(r => { have = isFilm(r); c.abort(); if (!have) return; again.hidden = !saw; const ready = () => { if (go.disabled) return setTimeout(ready, 200); if (!GAME.film) { have = false; again.hidden = true; return; } if (due() && !web && !(window.WHO && WHO.due())) load(hero()); }; ready(); }).catch(() => {}); }
 
   function show(then) { // then(whole): called while the film's last picture still covers the screen
     on = true; const box = document.createElement('div'), v = document.createElement('video'), note = document.createElement('p'); box.id = 'film'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'The opening film'); v.playsInline = true; note.setAttribute('role', 'status'); box.append(v, note); document.body.append(box);
