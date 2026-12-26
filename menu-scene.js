@@ -1,5 +1,5 @@
 // menu-scene.js: the living picture behind the menu. A clearing at night with a grazing stag; the camera looks down on it and circles without end.
-// It has its own scene and its own light, and uses only core.js and menu-stag.js, so it is the same in front of every level and changes nothing in it.
+// It has its own scene and its own light, and uses only core.js and the stag's files, so it is the same in front of every level and changes nothing in it.
 // makeMenuScene({ renderer, calm }) gives step(dt), draw(target, aspect) and drop(). game.js calls them until the player walks in.
 // To change the picture later: LOOK holds the light and what is in the clearing, grow() the trees.
 function makeMenuScene({ renderer, calm, look = {} }) {
@@ -82,51 +82,21 @@ function makeMenuScene({ renderer, calm, look = {} }) {
   const dots = new THREE.Points(flG, keepM(new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))), glow = new THREE.Points(flG, keepM(new THREE.PointsMaterial({ size: .62, sizeAttenuation: true, map: TEX.puff, vertexColors: true, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }))); for (const o of [dots, glow]) { o.frustumCulled = false; o.renderOrder = 6; S.add(o); }
 
   /* ---------- the stag ---------- */
-  const raw = (s, A) => new A(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer); let ST = null; const SIZE = .42;
-  if (LOOK.stag && typeof STAG_DATA !== 'undefined') {
-    const D = STAG_DATA, n = D.names.length, F = (s, A, k) => Float32Array.from(raw(s, A), v => v * k), rest = F(D.pos, Int16Array, 1 / 6000), N = rest.length / 3, g = new THREE.BufferGeometry(), idx = raw(D.idx, Uint16Array);
-    const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3); g.setAttribute('position', new THREE.BufferAttribute(rest, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); const rn = g.attributes.normal.array.slice();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('tint', new THREE.BufferAttribute(F(D.tint, Uint8Array, 1 / 255), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(N * 2), 2)); g.setAttribute('sky', new THREE.BufferAttribute(new Float32Array(N).fill(1), 1));
-    const G = new THREE.Group(), m = keepM(mat(TEX.white, { raw: 1 })), o = (m.uniforms.uShadeK = { value: 0 }, m.uniforms.uFar = { value: 90 }, new THREE.Mesh(g, m)); o.frustumCulled = false; G.add(o); G.scale.setScalar(SIZE); G.position.set(0, -.01, -.15); S.add(G);
-    const clips = {}; for (const k in D.clips) { const c = D.clips[k]; clips[k] = { n: c.n, t: c.t, q: F(c.q, Int16Array, 1 / 32767), p: F(c.p, Int16Array, 1 / 5000) }; }
-    const inv = raw(D.inv, Float32Array), J = raw(D.j, Uint8Array), W = F(D.w, Uint8Array, 1 / 255), at = k => D.names.indexOf(k);
-    ST = { D, n, N, g, G, o, rest, rn, pos, nor, clips, inv, J, W, q: new Float32Array(n * 4), p: new Float32Array(D.move.length * 3), q0: new Float32Array(n * 4), p0: new Float32Array(D.move.length * 3), M: new Float32Array(n * 12), L: new Float32Array(n * 12), clip: 'eat', t: 2.6, v: 1, mix: 1, len: .5, mode: 'graze', yaw: 0, nod: 0, yawV: 0, goal: 0, goalN: 0, sharp: 0, ears: [0, 0], earT: [0, 0], look: { [at('Neck1')]: .16, [at('Neck2')]: .22, [at('Neck3')]: .27, [at('Head')]: .35 }, ear: [at('EarL'), at('EarR')], tail: at('Tail1') };
+  let ST = null; const SIZE = .98;
+  if (LOOK.stag && typeof STAG_BODY !== 'undefined') {
+    const K = makeStagSkin(SIZE, H, keepM, [1.6, 1.22, .92]), M = K.S; K.uniforms.uShadeK = { value: 0 }; K.far.value = 90; S.add(K.mesh); M.put(0, -.15 / SIZE, 0); M.graze = M.wantGraze = 1;
+    ST = { K, M, g: K.g, G: K.mesh, t: 0, v: 1, mode: 'graze', yaw: 0, nod: 0, goal: 0, goalN: 0, sharp: 0, for: 0 };
   }
-  const Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion(), Ma = new THREE.Matrix4();
-  function sample(c, t) { // one moment of a movement, into ST.q and ST.p; while changing over, mixed with the pose it came from
-    const { q, p, q0, p0, n } = ST, f = clamp(t / c.t) * (c.n - 1), i = Math.min(c.n - 2, f | 0), u = f - i, k = smooth(ST.mix), P = ST.D.move.length, a = i * n * 4, b = a + n * 4;
-    for (let j = 0; j < n * 4; j += 4) { const mix = (A, ia, B, ib, w) => { const d = A[ia] * B[ib] + A[ia + 1] * B[ib + 1] + A[ia + 2] * B[ib + 2] + A[ia + 3] * B[ib + 3] < 0 ? -1 : 1; let l = 0; for (let e = 0; e < 4; e++) { const v = A[ia + e] * (1 - w) + B[ib + e] * d * w; q[j + e] = v; l += v * v; } l = 1 / Math.sqrt(l); for (let e = 0; e < 4; e++) q[j + e] *= l; }; mix(c.q, a + j, c.q, b + j, u); if (k < 1) mix(q0, j, q, j, k); }
-    for (let j = 0; j < P * 3; j++) { const v = lerp(c.p[i * P * 3 + j], c.p[(i + 1) * P * 3 + j], u); p[j] = k < 1 ? lerp(p0[j], v, k) : v; }
+  function hear(sharp, side) { if (!ST || ST.mode !== 'graze') return; ST.mode = 'rise'; ST.sharp = sharp; ST.side = side; ST.v = sharp ? 2.3 : 1; ST.t = ST.for = 0; }
+  function leave() { if (ST && (ST.mode === 'rise' || ST.mode === 'listen')) { ST.mode = 'lower'; ST.t = 0; ST.v = 1; ST.goal = ST.goalN = 0; } }
+  function stagStep(dt) {
+    const s = ST, M = s.M; s.t += dt * s.v; const up = s.mode === 'listen' || s.mode === 'rise' ? 1 : 0;
+    if (s.mode === 'lower' && s.t > 2.3) s.mode = 'graze';
+    if (s.mode === 'rise' && s.t > 1.25) { s.goal = s.side * (s.sharp ? 1.05 : .7); s.goalN = s.sharp ? .16 : .1; }
+    if (s.mode === 'rise' && s.t > 2.85) s.mode = 'listen';
+    if (s.mode === 'listen') { s.for += dt; if (s.for > (s.sharp ? 3.6 : 2.2)) { s.goal = s.side * (s.sharp ? .55 : -.45); s.goalN = s.sharp ? .3 : .05; } } // then lower, and nearer: it comes from below
+    M.quick = up && s.sharp ? 3 : 1.4; M.wantGraze = up ? 0 : 1; s.yaw = s.goal; s.nod = s.goalN; s.K.look(s.yaw, s.nod, up); M.step(Math.min(dt, .05)); s.K.skin();
   }
-  const to = (clip, t, len) => { ST.q0.set(ST.q); ST.p0.set(ST.p); ST.clip = clip; ST.t = t; ST.mix = 0; ST.len = len; };
-  function hear(sharp, side) { if (!ST || ST.mode !== 'graze') return; ST.mode = 'rise'; ST.sharp = sharp; ST.side = side; ST.v = sharp ? 2.3 : 1; to('eat', 8.05, sharp ? .22 : .5); ST.for = 0; }
-  function leave() { if (ST && (ST.mode === 'rise' || ST.mode === 'listen')) { ST.mode = 'lower'; ST.v = 1; ST.goal = ST.goalN = 0; to('eat', .05, .7); } }
-  function stagStep(dt, ts) {
-    const s = ST; s.t += dt * s.v; s.mix = Math.min(1, s.mix + dt / s.len);
-    if (s.mode === 'graze' && s.t > 7.9) to('eat', 2.35, .6);
-    if (s.mode === 'lower' && s.t > 2.35) s.mode = 'graze';
-    if (s.mode === 'rise' && s.t > 9.3) { s.goal = s.side * (s.sharp ? 1.05 : .7); s.goalN = s.sharp ? .16 : .1; }
-    if (s.mode === 'rise' && s.t > 10.9) { s.mode = 'listen'; s.v = s.sharp ? .3 : .8; to('idle', 0, .5); }
-    if (s.mode === 'listen') { s.for += dt; if (s.t > s.clips[s.clip].t - .02) to(s.sharp || s.clip === 'idle2' ? 'idle' : 'idle2', 0, .35); if (s.for > (s.sharp ? 3.6 : 2.2)) { s.goal = s.side * (s.sharp ? .55 : -.45); s.goalN = s.sharp ? .3 : .05; } } // then lower, and nearer: it comes from below
-    const w = s.sharp ? 7.5 : 3.4; s.yawV += ((s.goal - s.yaw) * w * w - s.yawV * 2 * w) * dt; s.yaw += s.yawV * dt; s.nod += (s.goalN - s.nod) * (1 - Math.exp(-dt * w * .6)); // it turns quickly and stops without swinging back
-    sample(s.clips[s.clip], s.t);
-    const up = s.mode === 'listen' || s.mode === 'rise' ? 1 : 0; for (let e = 0; e < 2; e++) { const sg = e ? -1 : 1, fk = Math.max(0, Math.sin(ts * (1.3 + e * .27) + e * 2) - .86) * 7 * Math.sin(ts * 31), want = up ? .5 + s.side * sg * .25 : fk * .55; s.ears[e] += (want - s.ears[e]) * (1 - Math.exp(-dt * 16)); }
-    const { D, n, M, L, q, p, inv } = s;
-    for (let j = 0; j < n; j++) {
-      const mv = D.move.indexOf(j), r = D.rest[j], tx = mv < 0 ? r[0] : p[mv * 3], ty = mv < 0 ? r[1] : p[mv * 3 + 1], tz = mv < 0 ? r[2] : p[mv * 3 + 2]; Qa.set(q[j * 4], q[j * 4 + 1], q[j * 4 + 2], q[j * 4 + 3]);
-      if (j === s.ear[0] || j === s.ear[1]) { const e = j === s.ear[0] ? 0 : 1; Qb.setFromAxisAngle(ear3, s.ears[e] * (e ? -1 : 1)); Qa.multiply(Qb); }
-      if (j === s.tail) { Qb.setFromAxisAngle(tail3, Math.max(0, Math.sin(ts * .9) - .8) * 2.4 * Math.sin(ts * 19)); Qa.multiply(Qb); }
-      Ma.makeRotationFromQuaternion(Qa); const e = Ma.elements, o = j * 12, P = D.parent[j]; // rows of three and a place
-      const l = [e[0], e[4], e[8], tx, e[1], e[5], e[9], ty, e[2], e[6], e[10], tz]; if (P < 0) M.set(l, o); else mul(M, P * 12, l, 0, M, o);
-      const k = s.look[j]; if (k) { const a = s.yaw * k, c = Math.cos(a), d = Math.sin(a), b = s.nod * k, cb = Math.cos(b), sb = Math.sin(b); for (let i = 0; i < 3; i++) { let x = M[o + i], y = M[o + 4 + i], z = M[o + 8 + i]; const y1 = cb * y - sb * z, z1 = sb * y + cb * z; M[o + i] = c * x + d * z1; M[o + 4 + i] = y1; M[o + 8 + i] = -d * x + c * z1; } }
-      mul(M, o, inv, o, L, o);
-    }
-    const { rest, rn, pos, nor, J, W, N } = s; for (let i = 0; i < N; i++) { const a = i * 3, x = rest[a], y = rest[a + 1], z = rest[a + 2], u = rn[a], v = rn[a + 1], w = rn[a + 2]; let X = 0, Y = 0, Z = 0, A = 0, B = 0, C = 0; for (let e = 0; e < 4; e++) { const k = W[i * 4 + e]; if (!k) continue; const o = J[i * 4 + e] * 12; X += k * (L[o] * x + L[o + 1] * y + L[o + 2] * z + L[o + 3]); Y += k * (L[o + 4] * x + L[o + 5] * y + L[o + 6] * z + L[o + 7]); Z += k * (L[o + 8] * x + L[o + 9] * y + L[o + 10] * z + L[o + 11]); A += k * (L[o] * u + L[o + 1] * v + L[o + 2] * w); B += k * (L[o + 4] * u + L[o + 5] * v + L[o + 6] * w); C += k * (L[o + 8] * u + L[o + 9] * v + L[o + 10] * w); } pos[a] = X; pos[a + 1] = Y; pos[a + 2] = Z; nor[a] = A; nor[a + 1] = B; nor[a + 2] = C; }
-    s.g.attributes.position.needsUpdate = s.g.attributes.normal.needsUpdate = true;
-  }
-  const ear3 = V(0, 1, 0), tail3 = V(0, 0, 1);
-  function mul(A, a, B, b, O, o) { const r = MU; for (let i = 0; i < 3; i++) { const x = A[a + i * 4], y = A[a + i * 4 + 1], z = A[a + i * 4 + 2]; for (let k = 0; k < 4; k++) r[i * 4 + k] = x * B[b + k] + y * B[b + 4 + k] + z * B[b + 8 + k] + (k === 3 ? A[a + i * 4 + 3] : 0); } for (let i = 0; i < 12; i++) O[o + i] = r[i]; }
-  const MU = new Float32Array(12);
 
   /* ---------- crows ---------- */
   const crows = [], crowM = keepM(mat(TEX.white, { raw: 1, double: 1 })); {
@@ -165,7 +135,7 @@ function makeMenuScene({ renderer, calm, look = {} }) {
       CALM.forEach(([a, b], i) => { if (cross(was, clock, a)) hear(0, (turnN + i) % 2 ? 1 : -1); if (cross(was, clock, b)) { leave(); if (crows.length > 4) crows.go(crows[3 + ((turnN + i) % 4)]); } }); }
     else { hush = clock > STILL[0] && clock < STILL[1] ? 1 : 0; if (!hush) leave(); }
     rate += ((hush ? .03 : 1) - rate) * (1 - Math.exp(-dt * (hush ? 5 : 1.4))); const ds = dt * rate; ts += ds; time.value = ts;
-    if (ST) stagStep(dt, ts); crowStep(crows.some(c => c.t >= 0) ? Math.max(ds, dt * .9) : ds, ts, t);
+    if (ST) stagStep(dt); crowStep(crows.some(c => c.t >= 0) ? Math.max(ds, dt * .9) : ds, ts, t);
     for (let i = 0; i < nf; i++) { const f = fl[i], j = i * 3, b = Math.max(0, Math.sin(ts * f.q + f.p)) ** 1.5 * lerp(.34, 1, rate) * f.s; flP[j] = f.x + Math.sin(ts * .31 * f.q + f.p) * 1.1 + Math.sin(ts * .83 + f.p * 3) * .25; flP[j + 1] = H(f.x, f.z) + f.y + Math.sin(ts * .47 + f.p * 2) * .35; flP[j + 2] = f.z + Math.cos(ts * .27 * f.q + f.p * 2) * 1.1; for (let k = 0; k < 3; k++) flC[j + k] = f.c[k] * b; } flG.attributes.position.needsUpdate = flG.attributes.color.needsUpdate = true;
     for (const m of marks) { const b = (m.big ? .10 : .34) * (.72 + .28 * Math.sin(ts * .6 + m.p)) + (1 - rate) * (m.big ? .16 : .42); m.b = b; const a = m.tint.array; for (let i = 0; i < a.length; i += 3) { a[i] = m.hue[0] * b; a[i + 1] = m.hue[1] * b; a[i + 2] = m.hue[2] * b; } m.tint.needsUpdate = true; }
     for (const b of beams) b.u.k.value = b.k * (.8 + .2 * Math.sin(ts * .17 + b.p)); for (const s of mist) { const u = s.userData; s.position.set(u.x + Math.sin(ts * .07 + u.p) * 2.4, H(u.x, u.z) + u.y, u.z + Math.cos(ts * .05 + u.p) * 2); }
