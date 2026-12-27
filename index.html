@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>The Stag Below</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Metamorphous&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:grid;place-items:center;padding:24px;background:radial-gradient(120% 70% at 50% 108%,#3b4a44 0,#18211f 45%,#080b0c 100%);color:#e6e4d3;font:18px/1.45 "Alegreya Sans",system-ui,sans-serif}
+main{width:min(360px,100%);text-align:center}h1{font:400 clamp(30px,9vw,42px)/1.15 Metamorphous,Georgia,serif;margin:0 0 34px;color:#efe9d2;text-wrap:balance}
+form{display:grid;gap:12px;text-align:left}label{font-weight:500}input,button{font:inherit;width:100%;min-height:50px;border-radius:4px;padding:10px 14px}
+input{font-size:18px;background:#0b1011;color:#f3efdc;border:1px solid #6d7a70}button{background:#e6dfc3;color:#14191a;border:0;font-weight:700;cursor:pointer}button:hover{background:#fff7da}button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:2px solid #f0b45a;outline-offset:2px}#say{min-height:2.9em;margin:2px 0 0;color:#f0c58a}[hidden]{display:none!important}
+</style></head><body><main><h1>The Stag Below</h1>
+<form id="f" hidden><label for="p">Password</label><input id="p" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required><button id="b">Open</button></form><p id="say" role="status"></p></main>
+<script>
+const $ = i => document.getElementById(i), say = t => { $('say').textContent = t; }, un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const db = () => new Promise((ok, no) => { const r = indexedDB.open('stag-lock', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const store = async (mode, f) => { const d = await db(); try { return await new Promise((ok, no) => { const q = f(d.transaction('k', mode).objectStore('k')); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); } finally { d.close(); } };
+async function enter() { // the key is on this device: let the worker take over, then load the game
+  await navigator.serviceWorker.register('sw.js'); const r = await navigator.serviceWorker.ready;
+  await new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = ok; r.active.postMessage('key', [c.port2]); setTimeout(ok, 1500); });
+  let n = 0; try { n = +sessionStorage.getItem('stag-lock-tries') || 0; sessionStorage.setItem('stag-lock-tries', n + 1); } catch (e) {}
+  if (n > 3) { try { sessionStorage.removeItem('stag-lock-tries'); } catch (e) {} $('f').hidden = false; say('The game did not open. Please check your connection and try again.'); return; }
+  location.reload();
+}
+(async () => {
+  if (!('serviceWorker' in navigator) || !window.indexedDB || !crypto.subtle) { say('This browser window cannot open the game. Please open the link in Safari, Chrome, Edge or Firefox, not in a private window.'); return; }
+  try { if (location.search === '?lock') { await store('readwrite', s => s.delete('key')); const r = await navigator.serviceWorker.getRegistration(); if (r) await r.unregister(); location.replace(location.pathname); return; }
+    if (await store('readonly', s => s.get('key'))) return enter(); } catch (e) { say('This browser window cannot keep the key. Please open the link outside a private window.'); return; }
+  $('f').hidden = false; $('p').focus();
+})();
+$('f').onsubmit = async e => { e.preventDefault(); $('b').disabled = true; say('Opening');
+  try { const r = await fetch('lock.json', { cache: 'no-store' }); if (!r.ok) throw 0; const L = await r.json(), pw = $('p').value.normalize('NFKC').trim().replace(/\s+/g, ' ');
+    const m = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']), w = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: un(L.salt), iterations: L.rounds }, m, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    let raw; try { raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un(L.iv) }, w, un(L.key)); } catch (x) { say('That password is not right. Please try again.'); $('p').select(); return; }
+    const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']); await store('readwrite', s => s.put(k, 'key')); try { sessionStorage.removeItem('stag-lock-tries'); } catch (x) {} await enter();
+  } catch (x) { say('The game could not be reached. Please check your connection and try again.'); } finally { $('b').disabled = false; } };
+</script></body></html>
