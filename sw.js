@@ -3,7 +3,9 @@ const ROOT = new URL('./', self.location).href, CHUNK = 262144, SEAL = 28; // ea
 const db = () => new Promise((ok, no) => { const r = indexedDB.open('stag-lock', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const store = async (mode, f) => { const d = await db(); try { return await new Promise((ok, no) => { const q = f(d.transaction('k', mode).objectStore('k')); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); } finally { d.close(); } };
 let key = null, list = null, asking = null;
-const getKey = async () => key || (key = await store('readonly', s => s.get('key')).catch(() => null) || null);
+// The key lies in the browser as plain bytes: Safari's worker cannot read a key object that the page has stored. Older devices still hold an object.
+const asKey = v => v instanceof CryptoKey ? v : v ? crypto.subtle.importKey('raw', v, 'AES-GCM', false, ['decrypt']) : null;
+const getKey = async () => key || (key = await store('readonly', s => s.get('key')).then(asKey).catch(() => null) || null);
 const open = (k, buf, name, i) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(buf, 0, 12), additionalData: new TextEncoder().encode(name + ':' + i) }, k, new Uint8Array(buf, 12));
 const getList = (k, again) => { if (list && !again) return Promise.resolve(list); return asking || (asking = (async () => { try {
   const r = await fetch(ROOT + 'list', { cache: 'no-store' }); if (!r.ok) throw Error('list ' + r.status); const b = await r.arrayBuffer(); let t;
@@ -12,7 +14,9 @@ const getList = (k, again) => { if (list && !again) return Promise.resolve(list)
 } finally { asking = null; } })()); };
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-self.addEventListener('message', e => { if (e.data === 'key') { key = list = null; if (e.ports[0]) e.ports[0].postMessage('ok'); } });
+// The page asks before it reloads: can the worker open the game? The answer is 'ok', or the reason why not.
+self.addEventListener('message', e => { const say = t => { if (e.ports[0]) e.ports[0].postMessage(t); }; if (e.data !== 'key' && !(e.data && e.data.raw)) return;
+  e.waitUntil((async () => { key = list = null; try { if (e.data.raw) key = await asKey(e.data.raw); if (!await getKey()) return say('no key'); await getList(key, true); say('ok'); } catch (x) { say(x.message === 'locked' ? 'locked' : 'list: ' + x.message); } })()); });
 const OWN = /^(sw\.js|lock\.json|list|f\/.*)$/;
 self.addEventListener('fetch', e => { const q = e.request; if (q.method !== 'GET' || !q.url.startsWith(ROOT)) return; const p = decodeURIComponent(new URL(q.url).pathname.slice(new URL(ROOT).pathname.length)); if (OWN.test(p)) return; e.respondWith(serve(q, p || 'index.html')); });
 async function serve(q, p) {
